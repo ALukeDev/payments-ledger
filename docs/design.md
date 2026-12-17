@@ -106,7 +106,8 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount, append-only |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key |
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
-| `refresh_tokens` | id, user_id, token_hash, family_id, expires_at, used_at, revoked_at | Only a hash is stored |
+| `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
+| `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only |
 | `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
 
 ### Balances
@@ -130,7 +131,7 @@ System accounts have no cached balance. Their balance is calculated from entries
 
 ```http
 POST /transfers
-Authorization: Bearer <access token>
+Cookie: session=<session token>
 Idempotency-Key: 5f0c7a52-0c0e-4b7e-9d39-3f4f7c1f6a10
 Content-Type: application/json
 
@@ -147,7 +148,7 @@ Content-Type: application/json
 | `201 Created` | Internal transfer completed |
 | `202 Accepted` | External transfer pending |
 | `400 Bad Request` | Invalid request or missing idempotency key |
-| `401 Unauthorized` | Missing or invalid access token |
+| `401 Unauthorized` | Missing, expired or cancelled session |
 | `404 Not Found` | Account does not exist, or the sending account is not the caller's |
 | `422 Unprocessable Content` | Insufficient funds, or the key was reused with different details |
 
@@ -229,20 +230,24 @@ The ledger writes each event to the outbox in the same transaction as the transf
 
 ### Login
 
-Login flows are written in this project. Password hashing and token signing use Spring Security and established libraries, not custom cryptography.
+Login flows are written in this project. Password hashing uses Spring Security and established libraries, not custom cryptography.
 
 - **Passwords** are 15 to 128 characters, with no rules about symbols or numbers.
 - **Breached passwords** are rejected using Have I Been Pwned, which receives only the first five characters of the password's SHA-1 hash. If it is unavailable, registration continues without the check and the failure is logged.
 - **Password storage** uses Argon2id with a random salt for each user.
-- **Access tokens** are signed JWTs that last 15 minutes.
-- **Refresh tokens** are random values, replaced on every use. Reusing an old one revokes the whole family, because it suggests theft.
-- **Browser clients** keep refresh tokens in an `HttpOnly`, `Secure`, `SameSite` cookie.
-- **Login attempts** are rate limited by account and by IP address.
+- **Sessions** are stored in Postgres and checked on every request, so logging out takes effect on the next request. Only a hash of the random session token is stored.
+- **Log out everywhere** deletes all of the user's sessions.
+- **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
+- **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
+- **Failed attempts** are slowed down by account and by IP address. Accounts are never locked, because anyone who knows an email address could lock its owner out.
+- **Trusted devices** skip the account limit, so an attacker cannot block a device the user already relies on.
+- **Password reset** is by email.
+- **Sign-in history** is kept separately from sessions, so it survives logout.
 - **Error messages** do not reveal whether an email address is registered.
 
 ### Access control
 
-- The caller's identity comes from the access token, never from the request body.
+- The caller's identity comes from the session, never from the request body.
 - The service checks account ownership on every read and transfer.
 - Another user's account returns `404`, so callers cannot discover which accounts exist.
 - The audit view requires the administrator role, and each use is logged.
@@ -255,9 +260,10 @@ Login flows are written in this project. Password hashing and token signing use 
 | Double spending through simultaneous requests | Row locks and balance constraint |
 | Replayed payment request | Idempotency key |
 | Password guessing | Rate limits and slow password hashing |
-| Stolen refresh token | Rotation and reuse detection |
+| Stolen session | Short inactivity limit and log out everywhere |
+| Locking someone out on purpose | Slow attempts down instead of locking accounts |
 | SQL injection | Parameterised queries only |
-| Personal data in logs | Structured logging with sensitive fields excluded |
+| Personal data in logs | Only fields ending in `_id` are exported with log messages |
 
 ## 9. Failure handling
 
@@ -273,9 +279,22 @@ Login flows are written in this project. Password hashing and token signing use 
 
 ## 10. Monitoring
 
+| Type | Used for | Kept in |
+|---|---|---|
+| Metrics | Spotting that something is wrong | Monitoring tools |
+| Traces | Finding where a request was slow or failed | Monitoring tools |
+| Logs | Seeing exactly what happened | Monitoring tools |
+| Audit records | Proving who did what | Postgres |
+
+The service sends metrics, traces and logs using OpenTelemetry. Each log line written during a request carries its trace ID, which links it to the rest of that request. User and account IDs go in logs, not metrics, because a separate metric for every user would be expensive to store.
+
+### Key signals
+
 | Signal | Why it matters |
 |---|---|
 | Transfer rate, errors and latency | Health of the main user journey |
+| Registration outcomes and email failures | Shows people unable to sign up |
+| Failed logins | Shows password guessing |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
 | Kafka consumer lag | Shows notifications falling behind |
 | Reconciliation differences | Any value above zero is an incident |
@@ -299,6 +318,8 @@ Liveness and readiness report on the instance itself and leave out shared depend
 | Migrations | Flyway | Liquibase | Plain SQL files |
 | Data access | `JdbcClient` | JPA/Hibernate | Keeps locking and transactions visible |
 | Messaging | Kafka | SNS and SQS | Independent consumers and replay |
+| Sessions | Postgres | Redis | Fast enough with one fewer system to run. Move if load tests show a need |
+| Monitoring | OpenTelemetry, with Grafana locally | Datadog | Open standard that works with many vendors |
 | Login | Built on Spring Security | Keycloak | Direct control over the login flows |
 | Local email | Mailpit | A real mail provider | Catches every email, so nothing is sent by accident |
 | Local running | Docker Compose | Kubernetes | Simple, and enough for two services |
@@ -314,6 +335,8 @@ Liveness and readiness report on the instance itself and leave out shared depend
 
 **Keycloak for login.** The safer default for a production team. Login is built here to explore authentication security in depth.
 
+**Signed access tokens (JWTs) for login.** Rejected. A signed token stays valid until it expires, so logging out could not take effect immediately. Checking each one against the database would remove its main benefit. JWTs may still suit third-party access later.
+
 **Storing only a balance.** Rejected. It leaves no way to explain or check how the balance was reached.
 
 ## 13. Testing
@@ -322,7 +345,7 @@ Liveness and readiness report on the instance itself and leave out shared depend
 - **Integration tests** against real Postgres and Kafka.
 - **Concurrency tests** for simultaneous retries, overspending and opposing transfers.
 - **Failure tests** that stop Kafka, or stop the relay between publishing and recording.
-- **Security tests** for access to other users' accounts and refresh token reuse.
+- **Security tests** for access to other users' accounts and use of cancelled sessions.
 - **Load tests** at 230 transfers per second, including one busy account.
 
 ## 14. Delivery plan
@@ -330,7 +353,7 @@ Liveness and readiness report on the instance itself and leave out shared depend
 | Milestone | Outcome |
 |---|---|
 | 1. Foundation | Service runs locally with Postgres, migrations, tests and CI |
-| 2. Login | Register, log in, refresh and log out |
+| 2. Login | Register, log in, log out and log out everywhere |
 | 3. Accounts and transfers | Safe transfers, history and reconciliation |
 | 4. Events | Outbox, Kafka and notifications |
 | 5. Operations | Dashboards, alerts and load test results |
