@@ -1,0 +1,321 @@
+# Payments Ledger: Design Specification
+
+| | |
+|---|---|
+| **Author** | Andrew Luke |
+| **Status** | Draft |
+| **Last updated** | 2026-12-16 |
+
+## 1. Summary
+
+The payments ledger lets users hold accounts and send money to each other. It records every movement of money as balanced, append-only entries in Postgres, and publishes events to Kafka so that other services can react without being part of the payment.
+
+The system has two services:
+
+- **Ledger** owns users, login, accounts, transfers and entries.
+- **Notifications** consumes transfer events and tells recipients about them.
+
+The design puts correctness ahead of throughput. A transfer must happen exactly once or not at all, even when clients retry, requests race or components fail.
+
+## 2. Scope
+
+### In scope
+
+- Register, log in and log out
+- Open an account and add test money
+- Transfer money between users
+- View balance and transaction history
+- Notify the recipient of a transfer
+- Audit view for administrators
+
+### Designed for, built later
+
+- Transfers to other banks, using a simulated bank
+
+### Out of scope
+
+- Real bank connections and card payments
+- Multiple currencies (amounts carry a currency, but only GBP is accepted)
+- Interest, fees and overdrafts
+
+## 3. Requirements
+
+### Correctness rules
+
+These must hold at all times:
+
+1. The entries for every transfer sum to zero.
+2. Entries are never updated or deleted. Mistakes are corrected with a reversing transfer.
+3. A customer account never goes below zero.
+4. Repeating a request with the same idempotency key moves money at most once.
+5. A user can only send money from, and view, accounts they own.
+6. Every committed transfer event is eventually published.
+
+### Scale
+
+| Measure | Estimate | Basis |
+|---|---|---|
+| Users | 1 million | Assumption |
+| Transfers per day | 2 million | 2 per user |
+| Average rate | 23 per second | 2,000,000 / 86,400 |
+| Peak rate | 230 per second | 10x average, for paydays and busy hours |
+| Entries per day | 4 million | 2 per transfer |
+| Entries per year | About 1.5 billion | 4 million x 365 |
+
+One Postgres primary is expected to handle this, to be confirmed by load testing. The likelier limits are contention on a single busy account and growth of the `entries` table.
+
+### Service targets (proposed)
+
+| Target | Objective |
+|---|---|
+| Transfer API availability | 99.9% over 30 days |
+| Internal transfer latency | 99% under 500 ms |
+| Notification delay | 99% sent within 60 seconds of the transfer |
+
+## 4. Architecture
+
+```mermaid
+flowchart LR
+    Client[Client app] -->|HTTPS| LB[Load balancer]
+    LB --> Ledger[Ledger service]
+    Ledger --> LedgerDB[(Ledger Postgres)]
+    LedgerDB -->|unpublished events| Relay[Outbox relay]
+    Relay --> Kafka[[Kafka]]
+    Kafka --> Notifications[Notifications service]
+    Notifications --> NotificationsDB[(Notifications Postgres)]
+```
+
+**Ledger service.** Accounts and transfers stay in one service because moving money depends on a single database transaction. Login is a separate module inside this service.
+
+**Outbox relay.** Reads unpublished rows from the outbox and publishes them to Kafka. It runs inside the ledger service, with one active instance at a time.
+
+**Notifications service.** Has its own database and no direct access to the ledger's. It can be slow or unavailable without affecting payments.
+
+## 5. Data model
+
+Amounts are whole numbers of minor units (pence). Identifiers are UUIDs.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users` | id, name, surname, email, phone, address, password_hash, role | Email is unique |
+| `accounts` | id, user_id, type, currency, balance | `user_id` is empty for system accounts |
+| `transfers` | id, from_account_id, to_account_id, amount, currency, status, reverses_transfer_id, created_at | Amount must be positive |
+| `entries` | id, transfer_id, account_id, amount, created_at | Signed amount, append-only |
+| `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key |
+| `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
+| `refresh_tokens` | id, user_id, token_hash, family_id, expires_at, used_at, revoked_at | Only a hash is stored |
+| `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
+
+### Balances
+
+Entries are the source of truth. `accounts.balance` is a cached copy for customer accounts, updated in the same transaction as the entries. A database constraint stops it going below zero.
+
+A scheduled reconciliation job recalculates balances from entries and raises an alert on any difference.
+
+### System accounts
+
+Every movement needs two sides, including money entering or leaving the system:
+
+- **Test funding** is the other side of test deposits.
+- **Settlement** represents money owed to or from other banks.
+
+System accounts have no cached balance. Their balance is calculated from entries, so transfers do not queue for a lock on one shared row.
+
+## 6. Transfers
+
+### API
+
+```http
+POST /transfers
+Authorization: Bearer <access token>
+Idempotency-Key: 5f0c7a52-0c0e-4b7e-9d39-3f4f7c1f6a10
+Content-Type: application/json
+
+{
+  "fromAccountId": "0b0f0c1e-6a57-4c0b-8a43-0d5a3f1c2b11",
+  "toAccountId": "c2a4e9d0-1f5b-4e6f-9b1a-7e8d9c0a1b22",
+  "amount": 5000,
+  "currency": "GBP"
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `201 Created` | Internal transfer completed |
+| `202 Accepted` | External transfer pending |
+| `400 Bad Request` | Invalid request or missing idempotency key |
+| `401 Unauthorized` | Missing or invalid access token |
+| `404 Not Found` | Account does not exist, or the sending account is not the caller's |
+| `422 Unprocessable Content` | Insufficient funds, or the key was reused with different details |
+
+Errors use the standard problem-detail format (RFC 9457).
+
+### Internal transfer
+
+All of these steps run in one database transaction:
+
+1. Insert the idempotency key. If it already exists, compare the request hash, then return the saved response or reject the mismatch.
+2. Lock both account rows with `SELECT ... FOR UPDATE`, lowest account ID first.
+3. Check that the caller owns the sending account.
+4. Check the balance.
+5. Insert the transfer and its two entries.
+6. Update both cached balances.
+7. Insert the event into the outbox.
+8. Save the response against the idempotency key, then commit.
+
+An insufficient-funds response is also saved, so a retry with the same key gets the same answer. Validation and authorisation failures roll back and are not saved.
+
+**Simultaneous retries.** The unique constraint makes the second request wait for the first to finish. It then returns the first request's result.
+
+**Simultaneous payments.** The balance is read only after the lock is held, so the second payment sees the result of the first.
+
+**Deadlocks.** Locking in a fixed order prevents two opposing transfers from blocking each other. If Postgres still reports a deadlock, the transaction is retried a limited number of times.
+
+### External transfer
+
+| Status | Meaning |
+|---|---|
+| `PENDING` | Money reserved, outcome not yet known |
+| `COMPLETED` | The other bank confirmed the payment |
+| `FAILED` | The other bank confirmed it did not pay |
+
+1. Move the money from the sender to the settlement account and return `202 Accepted`.
+2. Send the payment to the other bank outside the database transaction, using our own unique reference.
+3. On confirmation, mark it `COMPLETED`. On a confirmed failure, mark it `FAILED` and create a reversing transfer.
+4. On a timeout, leave it `PENDING`. Check the outcome, or resend with the same reference.
+5. Alert a person if it stays pending beyond an agreed limit.
+
+A timeout is never treated as a failure, because the other bank may have paid.
+
+### Other endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /accounts` | Open an account |
+| `POST /accounts/{id}/test-deposits` | Add test money, disabled outside development |
+| `GET /accounts/{id}` | View balance |
+| `GET /accounts/{id}/entries` | View history, with cursor pagination |
+| `GET /transfers/{id}` | View transfer status |
+| `GET /admin/audit/transfers` | Audit view, administrators only |
+
+## 7. Events
+
+The ledger writes each event to the outbox in the same transaction as the transfer. This avoids a transfer being saved without its event, or an event being sent for a transfer that rolled back.
+
+- **Delivery** is at least once. The relay may publish an event twice if it stops before recording success.
+- **Duplicates** are handled by consumers, which store processed event IDs and skip repeats.
+- **Ordering** uses the transfer ID as the Kafka message key, so events for one transfer stay in order.
+- **Failures** are retried with a growing delay, then moved to a dead-letter topic with an alert.
+- **Personal data** is left out of events, which carry IDs, amounts and statuses only.
+
+## 8. Security
+
+### Login
+
+Login flows are written in this project. Password hashing and token signing use Spring Security and established libraries, not custom cryptography.
+
+- **Passwords** are hashed with Argon2id.
+- **Access tokens** are signed JWTs that last 15 minutes.
+- **Refresh tokens** are random values, replaced on every use. Reusing an old one revokes the whole family, because it suggests theft.
+- **Browser clients** keep refresh tokens in an `HttpOnly`, `Secure`, `SameSite` cookie.
+- **Login attempts** are rate limited by account and by IP address.
+- **Error messages** do not reveal whether an email address is registered.
+
+### Access control
+
+- The caller's identity comes from the access token, never from the request body.
+- The service checks account ownership on every read and transfer.
+- Another user's account returns `404`, so callers cannot discover which accounts exist.
+- The audit view requires the administrator role, and each use is logged.
+
+### Main threats
+
+| Threat | Control |
+|---|---|
+| Sending from someone else's account | Ownership check in the service |
+| Double spending through simultaneous requests | Row locks and balance constraint |
+| Replayed payment request | Idempotency key |
+| Password guessing | Rate limits and slow password hashing |
+| Stolen refresh token | Rotation and reuse detection |
+| SQL injection | Parameterised queries only |
+| Personal data in logs | Structured logging with sensitive fields excluded |
+
+## 9. Failure handling
+
+| Failure | Effect | Response |
+|---|---|---|
+| Kafka unavailable | Transfers continue, notifications are delayed | Outbox builds up and is published on recovery |
+| Notifications unavailable | Transfers continue | Consumer resumes from its last position |
+| Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
+| Response lost after commit | Client does not know the result | Retry returns the saved response |
+| Postgres unavailable | Transfers stop | Return `503`, client retries with the same key |
+| Other bank times out | Outcome unknown | Stay `PENDING` and check |
+
+## 10. Monitoring
+
+| Signal | Why it matters |
+|---|---|
+| Transfer rate, errors and latency | Health of the main user journey |
+| Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
+| Kafka consumer lag | Shows notifications falling behind |
+| Reconciliation differences | Any value above zero is an incident |
+| Lock wait time and deadlocks | Shows contention on busy accounts |
+| Age of oldest pending external transfer | Shows payments needing attention |
+
+A trace ID follows each transfer from the request through the outbox to the notification.
+
+## 11. Technology
+
+| Need | Choice | Main alternative | Reason |
+|---|---|---|---|
+| Language | Java 25 | Kotlin | Long-term support, wide use |
+| Framework | Spring Boot 4 | Quarkus | Most common in Java backend roles |
+| Build | Gradle | Maven | Suits a repository with several services |
+| Database | PostgreSQL | MongoDB | Transactions, row locks and constraints |
+| Migrations | Flyway | Liquibase | Plain SQL files |
+| Data access | `JdbcClient` | JPA/Hibernate | Keeps locking and transactions visible |
+| Messaging | Kafka | SNS and SQS | Independent consumers and replay |
+| Login | Built on Spring Security | Keycloak | Direct control over the login flows |
+| Local running | Docker Compose | Kubernetes | Simple, and enough for two services |
+| Integration tests | Testcontainers | In-memory database | Tests real Postgres and Kafka behaviour |
+
+## 12. Alternatives considered
+
+**Separate accounts and transfers services.** Rejected. Moving money would span two databases and need a saga, with no scaling need to justify it.
+
+**Publishing to Kafka directly from the transfer code.** Rejected. A crash between the commit and the publish would lose the event.
+
+**SNS and SQS instead of Kafka.** A reasonable option, and simpler to operate at this scale. Kafka was chosen for replay and independent consumers, and to build experience with it. Throughput alone would not justify it.
+
+**Keycloak for login.** The safer default for a production team. Login is built here to explore authentication security in depth.
+
+**Storing only a balance.** Rejected. It leaves no way to explain or check how the balance was reached.
+
+## 13. Testing
+
+- **Unit tests** for transfer rules and validation.
+- **Integration tests** against real Postgres and Kafka.
+- **Concurrency tests** for simultaneous retries, overspending and opposing transfers.
+- **Failure tests** that stop Kafka, or stop the relay between publishing and recording.
+- **Security tests** for access to other users' accounts and refresh token reuse.
+- **Load tests** at 230 transfers per second, including one busy account.
+
+## 14. Delivery plan
+
+| Milestone | Outcome |
+|---|---|
+| 1. Foundation | Service runs locally with Postgres, migrations, tests and CI |
+| 2. Login | Register, log in, refresh and log out |
+| 3. Accounts and transfers | Safe transfers, history and reconciliation |
+| 4. Events | Outbox, Kafka and notifications |
+| 5. Operations | Dashboards, alerts and load test results |
+| 6. External transfers | Simulated bank with timeouts and reversals |
+
+## 15. Open questions
+
+1. How does a sender find a recipient: email, phone number or account number?
+2. How does the notifications service get contact details, given that events exclude personal data?
+3. How long are idempotency keys kept?
+4. When should `entries` be partitioned, and by what?
+5. What transfer limits apply per payment and per day?
+6. Is a home address needed at all? If not, it should not be collected.
