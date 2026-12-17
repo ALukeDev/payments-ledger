@@ -1,0 +1,3 @@
+rootProject.name = 'payments-ledger'
+
+include 'ledger-service'

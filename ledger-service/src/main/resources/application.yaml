@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: ledger-service
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        # Neither check includes shared dependencies such as Postgres. Restarting
+        # or removing every instance would not fix a database outage.
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState

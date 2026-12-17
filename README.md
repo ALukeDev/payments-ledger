@@ -2,7 +2,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** design stage. No application code yet.
+**Status:** early development. The service starts and reports its health. No ledger features yet.
 
 ## Design goals
 
@@ -13,6 +13,16 @@ A payments ledger where users hold accounts and send money to each other. Every 
 ## Planned stack
 
 Java 25, Spring Boot 4, PostgreSQL, Flyway, Kafka, Gradle, Docker Compose and Testcontainers.
+
+## Running it
+
+You need Java 25. The Gradle wrapper downloads the right version of Gradle.
+
+```sh
+./gradlew build                     # compile and run the tests
+./gradlew :ledger-service:bootRun   # start the service on port 8080
+curl localhost:8080/actuator/health/readiness
+```
 
 ## Roadmap
 
