@@ -16,6 +16,12 @@ The account page shows the balance as a pile of treasure in 3D. "Hoard" describe
 - Sending money makes coins fly off the pile. Receiving money drops coins in.
 - A pending payment could sit in a sealed chest until it is confirmed.
 
+## Other banks
+
+- Users could connect accounts at other banks and see a separate hoard for each one.
+- These balances are read-only and stay outside the ledger, because it does not hold that money.
+- The project would only use a provider's test banks. Connecting to real accounts requires authorisation.
+
 ## Building it
 
 - React and TypeScript, with Three.js for the 3D scene.

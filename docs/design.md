@@ -33,6 +33,7 @@ The design puts correctness ahead of throughput. A transfer must happen exactly 
 - Transfers to other banks, using a simulated bank
 - Two-factor login with an authenticator app
 - OAuth 2.0 access for third-party apps, with limited scopes
+- Read-only balances from other banks through Open Banking, using a provider's test environment
 
 ### Out of scope
 
@@ -107,7 +108,8 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key |
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
-| `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only |
+| `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
+| `login_attempts` | subject_hash, attempts, window_ends | Counts attempts per account and IP address. Both are stored as hashes |
 | `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
 
 ### Balances
@@ -131,7 +133,8 @@ System accounts have no cached balance. Their balance is calculated from entries
 
 ```http
 POST /transfers
-Cookie: session=<session token>
+Cookie: __Host-session=<session token>; XSRF-TOKEN=<csrf token>
+X-XSRF-TOKEN: <csrf token>
 Idempotency-Key: 5f0c7a52-0c0e-4b7e-9d39-3f4f7c1f6a10
 Content-Type: application/json
 
@@ -197,6 +200,10 @@ A timeout is never treated as a failure, because the other bank may have paid.
 |---|---|
 | `POST /registrations` | Request a sign-up link, always `202` for a valid email address |
 | `POST /registrations/complete` | Use the link to choose a name and password and create the user |
+| `POST /sessions` | Log in |
+| `DELETE /sessions/current` | Log out |
+| `DELETE /sessions` | Log out everywhere |
+| `GET /users/me` | View the signed-in user |
 | `POST /accounts` | Open an account |
 | `POST /accounts/{id}/test-deposits` | Add test money, disabled outside development |
 | `GET /accounts/{id}` | View balance |
@@ -239,11 +246,11 @@ Login flows are written in this project. Password hashing uses Spring Security a
 - **Log out everywhere** deletes all of the user's sessions.
 - **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
 - **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
-- **Failed attempts** are slowed down by account and by IP address. Accounts are never locked, because anyone who knows an email address could lock its owner out.
-- **Trusted devices** skip the account limit, so an attacker cannot block a device the user already relies on.
+- **Login attempts** are limited to 10 per account and 100 per IP address every 15 minutes. A successful login resets the account's count. The same limits apply to unknown emails.
+- **Trusted devices** skip the account limit. Without this, someone could use up the attempts on purpose to keep the owner out, so login must not be released before it is in place.
 - **Password reset** is by email.
 - **Sign-in history** is kept separately from sessions, so it survives logout.
-- **Error messages** do not reveal whether an email address is registered.
+- **Failed logins** give the same error and do the same work whether or not the email address is registered. The real reason is only recorded internally.
 
 ### Access control
 
@@ -261,7 +268,7 @@ Login flows are written in this project. Password hashing uses Spring Security a
 | Replayed payment request | Idempotency key |
 | Password guessing | Rate limits and slow password hashing |
 | Stolen session | Short inactivity limit and log out everywhere |
-| Locking someone out on purpose | Slow attempts down instead of locking accounts |
+| Locking someone out on purpose | Trusted devices skip the account limit |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
 
@@ -288,13 +295,15 @@ Login flows are written in this project. Password hashing uses Spring Security a
 
 The service sends metrics, traces and logs using OpenTelemetry. Each log line written during a request carries its trace ID, which links it to the rest of that request. User and account IDs go in logs, not metrics, because a separate metric for every user would be expensive to store.
 
+Telemetry includes the service version, so a change can be matched to a release.
+
 ### Key signals
 
 | Signal | Why it matters |
 |---|---|
 | Transfer rate, errors and latency | Health of the main user journey |
 | Registration outcomes and email failures | Shows people unable to sign up |
-| Failed logins | Shows password guessing |
+| Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
 | Kafka consumer lag | Shows notifications falling behind |
 | Reconciliation differences | Any value above zero is an incident |

@@ -212,6 +212,39 @@
           "expr": "{service_name=\"ledger-service\"}"
         }
       ]
+    },
+    {
+      "id": 7,
+      "title": "Logins by outcome, last 5 minutes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (outcome) (increase(ledger_logins_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
     }
   ]
 }

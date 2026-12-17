@@ -17,6 +17,13 @@ spring:
       enabled: true
 
 ledger:
+  login:
+    session-lifetime: 12h
+    idle-timeout: 15m
+    activity-interval: 1m
+    attempt-window: 15m
+    attempts-per-account: 10
+    attempts-per-ip-address: 100
   passwords:
     breach-check-url: https://api.pwnedpasswords.com/range/
     breach-check-timeout: 2s
@@ -34,6 +41,9 @@ management:
           include: livenessState
         readiness:
           include: readinessState
+  opentelemetry:
+    resource-attributes:
+      "[service.version]": ${LEDGER_VERSION:dev}
   metrics:
     distribution:
       percentiles-histogram:

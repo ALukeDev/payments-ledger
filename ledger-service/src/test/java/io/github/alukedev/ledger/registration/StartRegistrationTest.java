@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.ContainersTestConfiguration;
 import io.github.alukedev.ledger.Mailbox;
+import io.github.alukedev.ledger.security.SecretToken;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +51,7 @@ class StartRegistrationTest {
 
         awaitEmails(1);
         String token = tokenIn(mailbox.messagesTo(email).getFirst());
-        assertThat(storedHash()).isEqualTo(new RegistrationToken(token).hash());
+        assertThat(storedHash()).isEqualTo(new SecretToken(token).hash());
     }
 
     @Test
