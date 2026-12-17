@@ -2,6 +2,8 @@ package io.github.alukedev.ledger.user;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -21,16 +23,18 @@ public class UserRepository {
                 .single();
     }
 
-    public boolean createUnlessRegistered(String email, String name, String passwordHash, Instant now) {
+    public Optional<UUID> createUnlessRegistered(String email, String name, String passwordHash, Instant now) {
         return jdbc.sql("""
                         INSERT INTO users (email, name, password_hash, created_at)
                         VALUES (:email, :name, :passwordHash, :now)
                         ON CONFLICT (email) DO NOTHING
+                        RETURNING id
                         """)
                 .param("email", email)
                 .param("name", name)
                 .param("passwordHash", passwordHash)
                 .param("now", now.atOffset(ZoneOffset.UTC))
-                .update() == 1;
+                .query(UUID.class)
+                .optional();
     }
 }
