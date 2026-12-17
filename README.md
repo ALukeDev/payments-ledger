@@ -4,7 +4,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. Users can request a sign-up link by email. No ledger features yet.
+**Status:** early development. Users can register by email. Login and ledger features are still to come.
 
 ## Design goals
 

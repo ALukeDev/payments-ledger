@@ -23,11 +23,7 @@ public class RegistrationMailer {
 
     @Async
     public void sendLink(String email, RegistrationToken token) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(properties.mailFrom());
-        message.setTo(email);
-        message.setSubject("Finish creating your account");
-        message.setText("""
+        send(email, "Finish creating your account", """
                 Use this link to finish creating your account:
 
                 %s#token=%s
@@ -35,6 +31,23 @@ public class RegistrationMailer {
                 It expires in %d minutes. If you did not ask for it, you can ignore this email.
                 """.formatted(
                 properties.completionPage(), token.value(), properties.linkLifetime().toMinutes()));
+    }
+
+    @Async
+    public void sendAlreadyRegistered(String email) {
+        send(email, "You already have an account", """
+                Someone asked to create an account with this email address, but you already have one.
+
+                If it was you, log in instead. If not, you can ignore this email.
+                """);
+    }
+
+    private void send(String email, String subject, String text) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(properties.mailFrom());
+        message.setTo(email);
+        message.setSubject(subject);
+        message.setText(text);
         try {
             mailSender.send(message);
         } catch (MailException e) {

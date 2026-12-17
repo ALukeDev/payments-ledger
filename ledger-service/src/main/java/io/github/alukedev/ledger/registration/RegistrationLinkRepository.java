@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -33,6 +34,31 @@ class RegistrationLinkRepository {
                 .param("expiresAt", utc(now.plus(lifetime)))
                 .param("cooldownStart", utc(now.minus(cooldown)))
                 .update() == 1;
+    }
+
+    boolean isUsable(RegistrationToken token, Instant now) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM registration_links
+                            WHERE token_hash = :tokenHash AND expires_at > :now
+                        )
+                        """)
+                .param("tokenHash", token.hash())
+                .param("now", utc(now))
+                .query(Boolean.class)
+                .single();
+    }
+
+    Optional<String> consume(RegistrationToken token, Instant now) {
+        return jdbc.sql("""
+                        DELETE FROM registration_links
+                        WHERE token_hash = :tokenHash AND expires_at > :now
+                        RETURNING email
+                        """)
+                .param("tokenHash", token.hash())
+                .param("now", utc(now))
+                .query(String.class)
+                .optional();
     }
 
     private static OffsetDateTime utc(Instant instant) {

@@ -14,6 +14,9 @@ spring:
       enabled: true
 
 ledger:
+  passwords:
+    breach-check-url: https://api.pwnedpasswords.com/range/
+    breach-check-timeout: 2s
   registration:
     link-lifetime: 1h
     resend-cooldown: 1m
