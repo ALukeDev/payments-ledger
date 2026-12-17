@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Andrew Luke |
 | **Status** | Draft |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-17 |
 
 ## 1. Summary
 
@@ -93,11 +93,11 @@ flowchart LR
 
 ## 5. Data model
 
-Amounts are whole numbers of minor units (pence). Identifiers are UUIDs.
+Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each table or column is added with the first feature that uses it.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users` | id, name, surname, email, phone, address, password_hash, role | Email is unique |
+| `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
 | `accounts` | id, user_id, type, currency, balance | `user_id` is empty for system accounts |
 | `transfers` | id, from_account_id, to_account_id, amount, currency, status, reverses_transfer_id, created_at | Amount must be positive |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount, append-only |
@@ -264,6 +264,10 @@ Login flows are written in this project. Password hashing and token signing use 
 
 A trace ID follows each transfer from the request through the outbox to the notification.
 
+### Health checks
+
+Liveness and readiness report on the instance itself and leave out shared dependencies such as Postgres. If liveness included Postgres, an outage would restart every healthy instance. If readiness included it, every instance would leave the load balancer together. Affected requests return `503` instead, and a separate alert covers the database.
+
 ## 11. Technology
 
 | Need | Choice | Main alternative | Reason |
@@ -318,4 +322,3 @@ A trace ID follows each transfer from the request through the outbox to the noti
 3. How long are idempotency keys kept?
 4. When should `entries` be partitioned, and by what?
 5. What transfer limits apply per payment and per day?
-6. Is a home address needed at all? If not, it should not be collected.

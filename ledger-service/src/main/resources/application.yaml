@@ -8,8 +8,6 @@ management:
       probes:
         enabled: true
       group:
-        # Neither check includes shared dependencies such as Postgres. Restarting
-        # or removing every instance would not fix a database outage.
         liveness:
           include: livenessState
         readiness:
