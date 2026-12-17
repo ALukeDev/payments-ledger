@@ -1,5 +1,7 @@
 # Payments Ledger
 
+[![Build](https://github.com/ALukeDev/payments-ledger/actions/workflows/build.yaml/badge.svg?branch=main)](https://github.com/ALukeDev/payments-ledger/actions/workflows/build.yaml)
+
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
 **Status:** early development. Users can request a sign-up link by email. No ledger features yet.
@@ -31,7 +33,7 @@ The tests start their own containers. `docker compose down` stops the local data
 
 ## Roadmap
 
-- [ ] Foundation: service, database, migrations, tests and CI
+- [x] Foundation: service, database, migrations, tests and CI
 - [ ] Login
 - [ ] Accounts and transfers
 - [ ] Events and notifications
