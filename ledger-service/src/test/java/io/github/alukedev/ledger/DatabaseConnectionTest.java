@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @SpringBootTest
-@Import(PostgresTestConfiguration.class)
+@Import(ContainersTestConfiguration.class)
 class DatabaseConnectionTest {
 
     @Autowired

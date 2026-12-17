@@ -1,6 +1,22 @@
 spring:
   application:
     name: ledger-service
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+
+ledger:
+  registration:
+    link-lifetime: 1h
+    resend-cooldown: 1m
 
 management:
   endpoint:

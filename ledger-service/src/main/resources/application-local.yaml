@@ -3,3 +3,11 @@ spring:
     url: jdbc:postgresql://localhost:5432/ledger
     username: ledger
     password: ledger
+  mail:
+    host: localhost
+    port: 1025
+
+ledger:
+  registration:
+    completion-page: http://localhost:5173/register/complete
+    mail-from: no-reply@ledger.test
