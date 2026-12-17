@@ -23,6 +23,20 @@ public class UserRepository {
                 .single();
     }
 
+    public Optional<User> findById(UUID id) {
+        return jdbc.sql("SELECT id, email, name FROM users WHERE id = :id")
+                .param("id", id)
+                .query(User.class)
+                .optional();
+    }
+
+    public Optional<StoredPassword> findPassword(String email) {
+        return jdbc.sql("SELECT id AS user_id, password_hash AS hash FROM users WHERE email = :email")
+                .param("email", email)
+                .query(StoredPassword.class)
+                .optional();
+    }
+
     public Optional<UUID> createUnlessRegistered(String email, String name, String passwordHash, Instant now) {
         return jdbc.sql("""
                         INSERT INTO users (email, name, password_hash, created_at)

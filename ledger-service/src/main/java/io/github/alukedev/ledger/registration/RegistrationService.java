@@ -1,10 +1,11 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.UserRepository;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,8 +51,8 @@ class RegistrationService {
     }
 
     void start(String requestedEmail) {
-        String email = requestedEmail.toLowerCase(Locale.ROOT);
-        RegistrationToken token = RegistrationToken.generate();
+        String email = EmailAddress.normalise(requestedEmail);
+        SecretToken token = SecretToken.generate();
         boolean saved = links.saveUnlessRecentlySent(
                 email, token, Instant.now(), properties.linkLifetime(), properties.resendCooldown());
         if (!saved) {
@@ -64,7 +65,7 @@ class RegistrationService {
         }
     }
 
-    void complete(RegistrationToken token, String name, String password) {
+    void complete(SecretToken token, String name, String password) {
         try {
             UUID userId = createUser(token, name, password);
             metrics.completion("created");
@@ -78,7 +79,7 @@ class RegistrationService {
         }
     }
 
-    private UUID createUser(RegistrationToken token, String name, String password) {
+    private UUID createUser(SecretToken token, String name, String password) {
         if (!links.isUsable(token, Instant.now())) {
             throw new InvalidRegistrationLinkException();
         }

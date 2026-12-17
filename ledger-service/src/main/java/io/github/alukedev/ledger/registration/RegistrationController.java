@@ -1,5 +1,6 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.security.SecretToken;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -28,7 +29,7 @@ class RegistrationController {
     @PostMapping("/registrations/complete")
     @ResponseStatus(HttpStatus.CREATED)
     void complete(@Valid @RequestBody CompleteRegistrationRequest request) {
-        registrations.complete(new RegistrationToken(request.token()), request.name().strip(), request.password());
+        registrations.complete(new SecretToken(request.token()), request.name().strip(), request.password());
     }
 
     record StartRegistrationRequest(@NotBlank @Email @Size(max = 254) String email) {

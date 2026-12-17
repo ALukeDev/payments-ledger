@@ -1,5 +1,6 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.security.SecretToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
@@ -24,7 +25,7 @@ public class RegistrationMailer {
     }
 
     @Async
-    public void sendLink(String email, RegistrationToken token) {
+    public void sendLink(String email, SecretToken token) {
         send("sign_up_link", email, "Finish creating your account", """
                 Use this link to finish creating your account:
 

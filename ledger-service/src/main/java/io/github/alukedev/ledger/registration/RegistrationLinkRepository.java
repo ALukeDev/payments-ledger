@@ -1,5 +1,6 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.security.SecretToken;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -18,7 +19,7 @@ class RegistrationLinkRepository {
     }
 
     boolean saveUnlessRecentlySent(
-            String email, RegistrationToken token, Instant now, Duration lifetime, Duration cooldown) {
+            String email, SecretToken token, Instant now, Duration lifetime, Duration cooldown) {
         return jdbc.sql("""
                         INSERT INTO registration_links (email, token_hash, created_at, expires_at)
                         VALUES (:email, :tokenHash, :now, :expiresAt)
@@ -36,7 +37,7 @@ class RegistrationLinkRepository {
                 .update() == 1;
     }
 
-    boolean isUsable(RegistrationToken token, Instant now) {
+    boolean isUsable(SecretToken token, Instant now) {
         return jdbc.sql("""
                         SELECT EXISTS (
                             SELECT 1 FROM registration_links
@@ -49,7 +50,7 @@ class RegistrationLinkRepository {
                 .single();
     }
 
-    Optional<String> consume(RegistrationToken token, Instant now) {
+    Optional<String> consume(SecretToken token, Instant now) {
         return jdbc.sql("""
                         DELETE FROM registration_links
                         WHERE token_hash = :tokenHash AND expires_at > :now
@@ -59,6 +60,10 @@ class RegistrationLinkRepository {
                 .param("now", utc(now))
                 .query(String.class)
                 .optional();
+    }
+
+    void deleteExpired(Instant now) {
+        jdbc.sql("DELETE FROM registration_links WHERE expires_at <= :now").param("now", utc(now)).update();
     }
 
     private static OffsetDateTime utc(Instant instant) {

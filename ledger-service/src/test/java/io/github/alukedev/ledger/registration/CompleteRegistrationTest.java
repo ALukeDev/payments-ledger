@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.ContainersTestConfiguration;
 import io.github.alukedev.ledger.Mailbox;
+import io.github.alukedev.ledger.security.SecretToken;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
@@ -79,7 +80,7 @@ class CompleteRegistrationTest {
     private BreachedPasswordServer breachedPasswords;
 
     private final String email = "alice-" + UUID.randomUUID() + "@example.com";
-    private final RegistrationToken token = RegistrationToken.generate();
+    private final SecretToken token = SecretToken.generate();
 
     @BeforeEach
     void requestLink() {
