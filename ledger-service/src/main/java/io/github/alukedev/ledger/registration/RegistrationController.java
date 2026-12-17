@@ -25,6 +25,18 @@ class RegistrationController {
         registrations.start(request.email());
     }
 
+    @PostMapping("/registrations/complete")
+    @ResponseStatus(HttpStatus.CREATED)
+    void complete(@Valid @RequestBody CompleteRegistrationRequest request) {
+        registrations.complete(new RegistrationToken(request.token()), request.name().strip(), request.password());
+    }
+
     record StartRegistrationRequest(@NotBlank @Email @Size(max = 254) String email) {
+    }
+
+    record CompleteRegistrationRequest(
+            @NotBlank @Size(max = 100) String token,
+            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Size(min = 15, max = 128) String password) {
     }
 }

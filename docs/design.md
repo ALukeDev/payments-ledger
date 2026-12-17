@@ -31,6 +31,8 @@ The design puts correctness ahead of throughput. A transfer must happen exactly 
 ### Designed for, built later
 
 - Transfers to other banks, using a simulated bank
+- Two-factor login with an authenticator app
+- OAuth 2.0 access for third-party apps, with limited scopes
 
 ### Out of scope
 
@@ -193,6 +195,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | Endpoint | Purpose |
 |---|---|
 | `POST /registrations` | Request a sign-up link, always `202` for a valid email address |
+| `POST /registrations/complete` | Use the link to choose a name and password and create the user |
 | `POST /accounts` | Open an account |
 | `POST /accounts/{id}/test-deposits` | Add test money, disabled outside development |
 | `GET /accounts/{id}` | View balance |
@@ -220,7 +223,7 @@ The ledger writes each event to the outbox in the same transaction as the transf
 
 - **The response is the same** for new and registered addresses, and the email is sent in the background, so neither the reply nor its timing reveals who has an account.
 - **The password is set last**, so nobody can set a password on an account for an address they do not control.
-- **Links** expire after an hour. The token is in the URL fragment, which browsers do not send to servers.
+- **Links** expire after an hour and work once. Using the link and creating the user happen in one transaction, so a repeated request cannot create a second user. The token is in the URL fragment, which browsers do not send to servers.
 - **Repeat requests** within a minute send nothing. After that, a new link replaces the old one.
 - **Lost emails** are not recovered. The user can request another link, so an outbox is not needed here.
 
@@ -228,7 +231,9 @@ The ledger writes each event to the outbox in the same transaction as the transf
 
 Login flows are written in this project. Password hashing and token signing use Spring Security and established libraries, not custom cryptography.
 
-- **Passwords** are hashed with Argon2id.
+- **Passwords** are 15 to 128 characters, with no rules about symbols or numbers.
+- **Breached passwords** are rejected using Have I Been Pwned, which receives only the first five characters of the password's SHA-1 hash. If it is unavailable, registration continues without the check and the failure is logged.
+- **Password storage** uses Argon2id with a random salt for each user.
 - **Access tokens** are signed JWTs that last 15 minutes.
 - **Refresh tokens** are random values, replaced on every use. Reusing an old one revokes the whole family, because it suggests theft.
 - **Browser clients** keep refresh tokens in an `HttpOnly`, `Secure`, `SameSite` cookie.
@@ -263,6 +268,7 @@ Login flows are written in this project. Password hashing and token signing use 
 | Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
 | Postgres unavailable | Transfers stop | Return `503`, client retries with the same key |
+| Breach check unavailable | Passwords are not checked against known breaches | Continue, because the length rule still applies |
 | Other bank times out | Outcome unknown | Stay `PENDING` and check |
 
 ## 10. Monitoring
