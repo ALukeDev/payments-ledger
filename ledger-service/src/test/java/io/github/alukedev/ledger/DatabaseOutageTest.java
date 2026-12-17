@@ -13,7 +13,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(properties = "spring.datasource.hikari.connection-timeout=1000")
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import(ContainersTestConfiguration.class)
 @DirtiesContext
 class DatabaseOutageTest {
 

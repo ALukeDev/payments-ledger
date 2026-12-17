@@ -2,7 +2,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. The service starts, connects to Postgres and reports its health. No ledger features yet.
+**Status:** early development. Users can request a sign-up link by email. No ledger features yet.
 
 ## Design goals
 
@@ -20,12 +20,14 @@ You need Java 25 and Docker. The Gradle wrapper downloads the right version of G
 
 ```sh
 ./gradlew build                     # compile and run the tests
-docker compose up -d --wait         # start Postgres
+docker compose up -d --wait         # start Postgres and Mailpit
 ./gradlew :ledger-service:bootRun   # start the service on port 8080
-curl localhost:8080/actuator/health/readiness
+curl -i localhost:8080/registrations -H 'Content-Type: application/json' -d '{"email":"alice@example.com"}'
 ```
 
-The tests start their own Postgres container. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
+Emails are caught by Mailpit at http://localhost:8025. Nothing is sent to real addresses.
+
+The tests start their own containers. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
 
 ## Roadmap
 
@@ -36,4 +38,4 @@ The tests start their own Postgres container. `docker compose down` stops the lo
 - [ ] Dashboards, alerts and load tests
 - [ ] External transfers through a simulated bank
 
-The [design specification](docs/design.md) covers the data model, transfer flow, security, failure handling and rejected alternatives.
+The [design specification](docs/design.md) covers the data model, transfer flow, security, failure handling and rejected alternatives. The [UI concept](docs/ui-concept.md) describes the planned front end.

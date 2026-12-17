@@ -97,6 +97,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 
 | Table | Key columns | Notes |
 |---|---|---|
+| `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
 | `accounts` | id, user_id, type, currency, balance | `user_id` is empty for system accounts |
 | `transfers` | id, from_account_id, to_account_id, amount, currency, status, reverses_transfer_id, created_at | Amount must be positive |
@@ -191,6 +192,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 
 | Endpoint | Purpose |
 |---|---|
+| `POST /registrations` | Request a sign-up link, always `202` for a valid email address |
 | `POST /accounts` | Open an account |
 | `POST /accounts/{id}/test-deposits` | Add test money, disabled outside development |
 | `GET /accounts/{id}` | View balance |
@@ -209,6 +211,18 @@ The ledger writes each event to the outbox in the same transaction as the transf
 - **Personal data** is left out of events, which carry IDs, amounts and statuses only.
 
 ## 8. Security
+
+### Registration
+
+1. The user enters an email address and is always told to check their inbox.
+2. A new address is sent a sign-up link. A registered address is told that it already has an account.
+3. The link lets the user choose a name and password. Only then is the `users` row created.
+
+- **The response is the same** for new and registered addresses, and the email is sent in the background, so neither the reply nor its timing reveals who has an account.
+- **The password is set last**, so nobody can set a password on an account for an address they do not control.
+- **Links** expire after an hour. The token is in the URL fragment, which browsers do not send to servers.
+- **Repeat requests** within a minute send nothing. After that, a new link replaces the old one.
+- **Lost emails** are not recovered. The user can request another link, so an outbox is not needed here.
 
 ### Login
 
@@ -280,6 +294,7 @@ Liveness and readiness report on the instance itself and leave out shared depend
 | Data access | `JdbcClient` | JPA/Hibernate | Keeps locking and transactions visible |
 | Messaging | Kafka | SNS and SQS | Independent consumers and replay |
 | Login | Built on Spring Security | Keycloak | Direct control over the login flows |
+| Local email | Mailpit | A real mail provider | Catches every email, so nothing is sent by accident |
 | Local running | Docker Compose | Kubernetes | Simple, and enough for two services |
 | Integration tests | Testcontainers | In-memory database | Tests real Postgres and Kafka behaviour |
 
