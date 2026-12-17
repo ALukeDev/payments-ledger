@@ -2,7 +2,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. The service starts and reports its health. No ledger features yet.
+**Status:** early development. The service starts, connects to Postgres and reports its health. No ledger features yet.
 
 ## Design goals
 
@@ -16,13 +16,16 @@ Java 25, Spring Boot 4, PostgreSQL, Flyway, Kafka, Gradle, Docker Compose and Te
 
 ## Running it
 
-You need Java 25. The Gradle wrapper downloads the right version of Gradle.
+You need Java 25 and Docker. The Gradle wrapper downloads the right version of Gradle.
 
 ```sh
 ./gradlew build                     # compile and run the tests
+docker compose up -d --wait         # start Postgres
 ./gradlew :ledger-service:bootRun   # start the service on port 8080
 curl localhost:8080/actuator/health/readiness
 ```
+
+The tests start their own Postgres container. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
 
 ## Roadmap
 
