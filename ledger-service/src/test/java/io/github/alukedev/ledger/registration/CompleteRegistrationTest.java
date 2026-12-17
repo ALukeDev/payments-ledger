@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.ContainersTestConfiguration;
 import io.github.alukedev.ledger.Mailbox;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -72,6 +73,9 @@ class CompleteRegistrationTest {
     private RegistrationLinkRepository links;
 
     @Autowired
+    private MeterRegistry meters;
+
+    @Autowired
     private BreachedPasswordServer breachedPasswords;
 
     private final String email = "alice-" + UUID.randomUUID() + "@example.com";
@@ -91,6 +95,21 @@ class CompleteRegistrationTest {
         assertThat(user.get("name")).isEqualTo("Alice");
         assertThat((String) user.get("password_hash")).startsWith("$argon2id$v=19$m=19456,t=2,p=1$");
         assertThat(passwordEncoder.matches(PASSWORD, (String) user.get("password_hash"))).isTrue();
+    }
+
+    @Test
+    void countsEachOutcome() {
+        double created = completions("created");
+        double breached = completions("password_breached");
+        double invalid = completions("link_invalid");
+
+        complete(BREACHED_PASSWORD);
+        complete(PASSWORD);
+        complete(PASSWORD);
+
+        assertThat(completions("created")).isEqualTo(created + 1);
+        assertThat(completions("password_breached")).isEqualTo(breached + 1);
+        assertThat(completions("link_invalid")).isEqualTo(invalid + 1);
     }
 
     @Test
@@ -186,6 +205,10 @@ class CompleteRegistrationTest {
                 .hasStatus(410)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .bodyJson().extractingPath("$.code").isEqualTo("registration_link_invalid");
+    }
+
+    private double completions(String outcome) {
+        return meters.counter("ledger.registration.completions", "outcome", outcome).count();
     }
 
     private Map<String, Object> user() {

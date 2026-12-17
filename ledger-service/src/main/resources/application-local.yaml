@@ -11,3 +11,17 @@ ledger:
   registration:
     completion-page: http://localhost:5173/register/complete
     mail-from: no-reply@ledger.test
+
+management:
+  opentelemetry:
+    otlp:
+      endpoint: http://localhost:4318
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: http://localhost:4318/v1/metrics
+        step: 10s
+  tracing:
+    sampling:
+      probability: 1.0

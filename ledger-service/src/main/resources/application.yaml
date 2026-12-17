@@ -9,6 +9,9 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  task:
+    execution:
+      propagate-context: true
   threads:
     virtual:
       enabled: true
@@ -31,3 +34,11 @@ management:
           include: livenessState
         readiness:
           include: readinessState
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+  otlp:
+    metrics:
+      export:
+        enabled: false

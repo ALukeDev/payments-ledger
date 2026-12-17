@@ -23,6 +23,10 @@ The account page shows the balance as a pile of treasure in 3D. "Hoard" describe
 - Both sides work from one agreed API description, so the mocks match the real service.
 - A simple view without 3D is available for accessibility and slower devices.
 
+## Later
+
+- Product analytics, to see which features people use. Needs consent where the law requires it, and never includes balances or payment details.
+
 ## Open questions
 
 1. What is the product called?

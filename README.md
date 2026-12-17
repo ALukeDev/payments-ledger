@@ -22,12 +22,14 @@ You need Java 25 and Docker. The Gradle wrapper downloads the right version of G
 
 ```sh
 ./gradlew build                     # compile and run the tests
-docker compose up -d --wait         # start Postgres and Mailpit
+docker compose up -d --wait         # start Postgres, Mailpit and Grafana
 ./gradlew :ledger-service:bootRun   # start the service on port 8080
 curl -i localhost:8080/registrations -H 'Content-Type: application/json' -d '{"email":"alice@example.com"}'
 ```
 
 Emails are caught by Mailpit at http://localhost:8025. Nothing is sent to real addresses.
+
+Logs, metrics and traces are in Grafana at http://localhost:3000, under the "Ledger overview" dashboard.
 
 The tests start their own containers. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
 

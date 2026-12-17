@@ -15,15 +15,17 @@ public class RegistrationMailer {
 
     private final JavaMailSender mailSender;
     private final RegistrationProperties properties;
+    private final RegistrationMetrics metrics;
 
-    public RegistrationMailer(JavaMailSender mailSender, RegistrationProperties properties) {
+    RegistrationMailer(JavaMailSender mailSender, RegistrationProperties properties, RegistrationMetrics metrics) {
         this.mailSender = mailSender;
         this.properties = properties;
+        this.metrics = metrics;
     }
 
     @Async
     public void sendLink(String email, RegistrationToken token) {
-        send(email, "Finish creating your account", """
+        send("sign_up_link", email, "Finish creating your account", """
                 Use this link to finish creating your account:
 
                 %s#token=%s
@@ -35,14 +37,14 @@ public class RegistrationMailer {
 
     @Async
     public void sendAlreadyRegistered(String email) {
-        send(email, "You already have an account", """
+        send("already_registered", email, "You already have an account", """
                 Someone asked to create an account with this email address, but you already have one.
 
                 If it was you, log in instead. If not, you can ignore this email.
                 """);
     }
 
-    private void send(String email, String subject, String text) {
+    private void send(String type, String email, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(properties.mailFrom());
         message.setTo(email);
@@ -50,7 +52,9 @@ public class RegistrationMailer {
         message.setText(text);
         try {
             mailSender.send(message);
+            metrics.email(type, "sent");
         } catch (MailException e) {
+            metrics.email(type, "failed");
             // The exception message can contain the recipient's address.
             log.error("Registration email failed: {}", e.getClass().getSimpleName());
         }
