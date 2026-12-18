@@ -55,6 +55,16 @@ public final class SignedInUser {
                 .exchange();
     }
 
+    public MvcTestResult post(String path, String json, String headerName, String headerValue) {
+        return mvc.post().uri(path)
+                .cookie(session, csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue())
+                .header(headerName, headerValue)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+                .exchange();
+    }
+
     public MvcTestResult postWithoutCsrfToken(String path, String json) {
         return mvc.post().uri(path).cookie(session).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }

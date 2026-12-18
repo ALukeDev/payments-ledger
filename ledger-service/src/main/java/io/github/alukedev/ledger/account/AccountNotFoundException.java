@@ -4,9 +4,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
-class AccountNotFoundException extends ErrorResponseException {
+public class AccountNotFoundException extends ErrorResponseException {
 
-    AccountNotFoundException() {
+    public AccountNotFoundException() {
         super(HttpStatus.NOT_FOUND, problem(), null);
     }
 
