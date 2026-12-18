@@ -102,9 +102,9 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 |---|---|---|
 | `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
-| `accounts` | id, user_id, type, currency, balance | `user_id` is empty for system accounts |
-| `transfers` | id, from_account_id, to_account_id, amount, currency, status, reverses_transfer_id, created_at | Amount must be positive |
-| `entries` | id, transfer_id, account_id, amount, created_at | Signed amount, append-only |
+| `accounts` | id, user_id, type, currency, balance, created_at | A user can have several accounts. `user_id` and `balance` are empty for system accounts |
+| `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
+| `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key |
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
@@ -116,7 +116,19 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 
 Entries are the source of truth. `accounts.balance` is a cached copy for customer accounts, updated in the same transaction as the entries. A database constraint stops it going below zero.
 
-A scheduled reconciliation job recalculates balances from entries and raises an alert on any difference.
+### Enforcement in Postgres
+
+The database enforces the correctness rules, so they hold even if application code is wrong or bypassed:
+
+- **Balanced transfers.** A trigger checks each transfer when the transaction commits. It must have exactly two entries: the transfer amount taken from the sending account and added to the receiving one. The check waits until commit because the first entry on its own never balances.
+- **Append-only history.** Triggers reject any update, delete or truncate on `transfers` and `entries`.
+- **No overdrafts.** A check constraint stops a customer balance going below zero.
+
+### Reconciliation
+
+A scheduled job checks that all entries sum to zero and that every cached balance matches its entries. It publishes both results as metrics and logs each mismatched account. Any value above zero is an incident.
+
+It currently scans every entry, which will become too slow as the table grows. It will then need to check recent entries against a stored total.
 
 ### System accounts
 
@@ -205,7 +217,8 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `DELETE /sessions` | Log out everywhere |
 | `GET /users/me` | View the signed-in user |
 | `POST /accounts` | Open an account |
-| `POST /accounts/{id}/test-deposits` | Add test money, disabled outside development |
+| `POST /accounts/{id}/test-deposits` | Add up to £10,000 of test money. The endpoint only exists when enabled, which is in local development and tests |
+| `GET /accounts` | List the user's accounts |
 | `GET /accounts/{id}` | View balance |
 | `GET /accounts/{id}/entries` | View history, with cursor pagination |
 | `GET /transfers/{id}` | View transfer status |
