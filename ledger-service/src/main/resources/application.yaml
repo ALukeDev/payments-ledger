@@ -24,6 +24,8 @@ ledger:
     attempt-window: 15m
     attempts-per-account: 10
     attempts-per-ip-address: 100
+  reconciliation:
+    interval: 10m
   passwords:
     breach-check-url: https://api.pwnedpasswords.com/range/
     breach-check-timeout: 2s

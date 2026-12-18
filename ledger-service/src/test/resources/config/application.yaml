@@ -3,6 +3,8 @@ spring:
     host: localhost
 
 ledger:
+  test-deposits:
+    enabled: true
   passwords:
     breach-check-url: http://localhost:1/range/
   registration:
