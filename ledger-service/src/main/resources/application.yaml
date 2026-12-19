@@ -24,6 +24,8 @@ ledger:
     attempt-window: 15m
     attempts-per-account: 10
     attempts-per-ip-address: 100
+  idempotency:
+    key-lifetime: 24h
   reconciliation:
     interval: 10m
   passwords:

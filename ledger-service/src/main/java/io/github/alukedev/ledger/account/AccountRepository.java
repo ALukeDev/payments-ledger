@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class AccountRepository {
+public class AccountRepository {
 
     private static final String GBP = "GBP";
 
@@ -50,7 +50,14 @@ class AccountRepository {
                 .optional();
     }
 
-    Optional<Account> lock(UUID accountId, UUID userId) {
+    public Optional<LockedAccount> lockById(UUID accountId) {
+        return jdbc.sql("SELECT id, user_id, currency, balance FROM accounts WHERE id = :id FOR UPDATE")
+                .param("id", accountId)
+                .query(LockedAccount.class)
+                .optional();
+    }
+
+    public Optional<Account> lock(UUID accountId, UUID userId) {
         return jdbc.sql("""
                         SELECT id, type, currency, balance FROM accounts
                         WHERE id = :id AND user_id = :userId
@@ -62,14 +69,14 @@ class AccountRepository {
                 .optional();
     }
 
-    UUID systemAccount(String type) {
+    public UUID systemAccount(String type) {
         return jdbc.sql("SELECT id FROM accounts WHERE type = :type AND user_id IS NULL")
                 .param("type", type)
                 .query(UUID.class)
                 .single();
     }
 
-    void addToBalance(UUID accountId, long amount) {
+    public void addToBalance(UUID accountId, long amount) {
         jdbc.sql("UPDATE accounts SET balance = balance + :amount WHERE id = :id")
                 .param("amount", amount)
                 .param("id", accountId)

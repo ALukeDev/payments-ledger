@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class TransferRepository {
+public class TransferRepository {
 
     private final JdbcClient jdbc;
 
@@ -16,7 +16,7 @@ class TransferRepository {
         this.jdbc = jdbc;
     }
 
-    UUID record(String type, UUID fromAccountId, UUID toAccountId, long amount, String currency, Instant now) {
+    public UUID record(String type, UUID fromAccountId, UUID toAccountId, long amount, String currency, Instant now) {
         UUID transferId = jdbc.sql("""
                         INSERT INTO transfers (type, from_account_id, to_account_id, amount, currency, created_at)
                         VALUES (:type, :from, :to, :amount, :currency, :now)
