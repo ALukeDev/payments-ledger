@@ -1,0 +1,274 @@
+# Payments Ledger: Front-End Design
+
+| | |
+|---|---|
+| **Author** | Andrew Luke |
+| **Status** | Draft |
+| **Last updated** | 2026-12-18 |
+
+## 1. Summary
+
+The front end is a whimsical interface on a bank that behaves like a real one. It has two views of the same accounts:
+
+- **The book** is a fast, conventional 2D interface. Every task can be done here.
+- **The vaults** are an optional 3D mode, where each account is a vault and its balance is a pile of treasure.
+
+The front end is built alongside the backend from a shared API contract. The backend design is in [design.md](design.md).
+
+### Principles
+
+1. **Never mislead someone about their money.** Animation may be playful or early. Words and numbers state only what the server has confirmed.
+2. **The 3D view is never the only way in.** It displays payments and holds no payment logic.
+3. **The backend enforces the rules.** The front end explains them.
+
+### Audience
+
+The project is a portfolio piece, so the first real user is an interviewer with about two minutes. The product is designed as if for bank customers. The administrator audit view is not part of this design.
+
+## 2. Scope
+
+### First version
+
+- Register, log in and log out
+- The book: accounts, balances, history and sending money
+- The vaults: hall, one basic vault, treasure pile, sending and arrivals
+- Public demo
+- British English, built so that other languages can be added
+
+### Later
+
+- More account types, such as silver and a notice account
+- Passkeys
+- Push notifications when the site is closed
+- Read-only vaults for accounts at other banks, using a provider's test banks
+
+### Out of scope
+
+- ISAs, which bring tax rules and allowances
+- A third, "2.5D" view
+- Walking freely around the 3D world
+
+## 3. Experience
+
+### Structure
+
+| Place | Book | Vaults |
+|---|---|---|
+| Entrance | Login and demo button | Same page |
+| Accounts | List with names and balances | Hall of vault doors |
+| One account | Balance, history and send form | Inside the vault, with the pile and send form |
+
+The book opens first. The 3D mode downloads in the background and is offered once it is ready.
+
+### The hall
+
+The hall works like a level select in a game. The camera is fixed, and the user moves between doors and picks one. This avoids movement controls and lets each door be an ordinary button.
+
+The door and room are chosen by account type, so a new type needs new artwork but no new screens. A notice account could be a pit that is hard to climb out of, because the backend would enforce a real notice period. The interface never makes withdrawing harder than the account's rules do.
+
+### The pile
+
+- The pile suggests the balance and does not count it. Larger balances add heaps, chests and rubies.
+- The exact balance is always shown as text.
+
+### Sending money
+
+A dwarf carts the money away.
+
+| State | Scene | Balance | Message |
+|---|---|---|---|
+| Sending | Coins are loaded onto the cart | Unchanged | "Sending £50.00" |
+| Confirmed | The cart leaves | Updated | "Sent" |
+| Rejected | Coins return to the pile | Unchanged | The reason |
+| Unknown | The cart is in the tunnel | Unchanged | "Checking your payment. You don't need to send it again" |
+
+### Money that arrived while away
+
+The dwarf waits at the vault door with any money that has arrived since the user last looked. Opening the vault tips it onto the pile.
+
+- Several payments arrive as one delivery, sized by their total. A large one brings a chest or rubies.
+- The balance already includes the money. The message says it has arrived, for example "3 payments arrived while you were away: £120.00", so nobody thinks it must be collected.
+- The animation can be skipped.
+- The server stores the last entry seen for each account, so a delivery is not replayed on another device. The front end reports the newest entry it displayed, not the current time, so a payment that lands during the animation is not missed.
+
+## 4. Sending a payment safely
+
+The browser creates the idempotency key. **A key belongs to one intended payment, not to a page visit.**
+
+1. The user confirms the payment.
+2. The key and payment details are saved together in `sessionStorage`, before the request is sent.
+3. The request is sent. Send is disabled while it is in progress.
+4. On a definite answer, the saved payment is removed. Trying again after a rejection is a new payment with a new key.
+5. With no answer, or a `5xx`, the payment is kept and retried with the same key and a growing delay.
+6. If the user refreshes, or leaves and comes back, the saved payment is found and checked before another can be sent.
+
+| Case | Behaviour |
+|---|---|
+| Session expired during a retry | Keep the payment, ask the user to log in, then retry with the same key |
+| A different user logs in | Discard the saved payment without sending it |
+| User logs out with a payment unresolved | Warn them, then clear it |
+| Tab closed with a payment unresolved | The saved payment is lost. History shows whether it was sent |
+
+**Retry limit.** The backend deletes idempotency keys after 24 hours. Retrying after that could pay twice, for example when a laptop wakes after a weekend. The creation time is saved with the payment, and the front end stops retrying after 12 hours. It then sends the user to their history to check.
+
+**What counts as a definite answer.** `401`, `403` and `429` do not say what happened to the payment, so it is kept.
+
+## 5. API contract
+
+One OpenAPI file describes every endpoint. It starts by recording the endpoints that already exist. From then on, changes are agreed in the file before the code is written.
+
+| Check | Catches |
+|---|---|
+| TypeScript types generated from the contract | Front-end code using a field that was renamed or removed |
+| Mocks typed from the contract | Mocks that no longer match the service |
+| Backend tests compare real responses with the contract | Java changes that were not agreed |
+| CI compares the contract with the previous version | Breaking changes |
+
+Tabs opened before a release keep running the old front end. Breaking changes are therefore made in three steps: add the new field, move every user of the old one, then remove it.
+
+### Backend changes needed
+
+| Change | Reason |
+|---|---|
+| `name` on accounts, returned by `GET /accounts` | Tells several accounts apart |
+| Last seen entry for each account, and an endpoint to update it | Arrivals |
+| `reauthentication_required` error, and the time the user last proved who they are on each session | Step-up authentication |
+| A way to mark background requests so that they do not extend the session | Keeps the 15-minute limit working |
+| `/api` prefix | One origin for the site and API |
+| Create a demo user | Public demo |
+| Stream of account changes | Live updates, in milestone 4 |
+
+## 6. Security
+
+| Threat | Control |
+|---|---|
+| Malicious script in the page | Content Security Policy, no raw HTML, few and pinned dependencies, no third-party scripts |
+| A script that gets in and sends money | Step-up authentication, transfer limits and payment alerts |
+| Another site sending requests as the user | `SameSite=Strict` cookie and CSRF token, both already in the ledger service |
+| Someone using an unlocked device | Inactivity limit and step-up authentication |
+| Sign-up token left in browser history | Removed from the address bar as soon as it is read |
+
+`HttpOnly` stops a script reading the session cookie. It does not stop a script in the page making requests with it, which is why the second row matters.
+
+**One origin.** The site and API share an origin, with the API under `/api`. The development server forwards `/api` to the ledger service. No cross-origin access is needed.
+
+**Step-up authentication.** Paying someone new, making a large payment and changing an email address or password all need fresh proof of identity, which lasts about five minutes. The backend enforces this. Passwords are used first. Passkeys are preferred later, because a script in the page cannot copy one.
+
+**Background activity.** Automatic refreshes never extend the session. Otherwise an abandoned device would stay logged in.
+
+## 7. Accessibility
+
+The target is WCAG 2.2 AA.
+
+- The book supports every task by keyboard and screen reader.
+- Payment states are announced through a live region, because the page does not reload.
+- In the vaults, controls and text are HTML placed over the scene. The scene itself is hidden from screen readers.
+- The reduced motion setting on the user's device is followed automatically. Coins fade instead of flying, and the camera does not move. The same choice is in the app's settings.
+- Colour is never the only sign of money in or out.
+
+## 8. Localisation
+
+Only British English ships at first. The structure supports more.
+
+- **Text** is in translation files. Error `code` values from the API map to translated messages.
+- **Money** is sent as whole pence with a currency code, and formatted by the browser.
+- **Currency and format are separate.** Currency comes from the account. Number and date format come from the user's language setting, which defaults to the browser's.
+- **Amounts typed by the user** are converted directly to pence without decimal arithmetic. Ambiguous input is rejected. The confirmation screen shows the amount as understood.
+- **Times** are stored in UTC and shown in the user's time zone.
+- **Pseudo-localisation**, which swaps text for longer accented versions, is used in tests to find missed text and layouts that break.
+
+## 9. Performance and live data
+
+### 3D
+
+- Nothing is drawn while the scene is still or the tab is hidden.
+- Frame times are measured. If they stay slow, quality drops in steps: resolution, then shadows, then the number of objects.
+- If the lowest quality is still slow, the user is offered the book.
+
+### Live updates
+
+Polling every second with 200,000 people online would create 200,000 requests per second, almost all with no news.
+
+1. **First:** refresh when the user returns to the tab, plus a slow poll while it is visible.
+2. **From milestone 4:** server-sent events, driven by Kafka.
+
+An event says only that an account changed. The front end then fetches the current state, so lost or repeated events do no harm.
+
+### History
+
+- Newest first, 50 at a time, using the last entry's ID as the cursor. Entry IDs are UUIDv7, which sort by creation time.
+- A "Show more" button loads older entries. It is easier to use by keyboard than infinite scroll and keeps the user's place.
+- Entries that arrive while the user is scrolled down are announced as "1 new payment" and do not move the list.
+
+## 10. Public demo
+
+"Try the demo" creates a temporary, private user with sample accounts and history.
+
+- The demo has its own deployment and database, which is wiped on a schedule. Entries are never deleted individually.
+- Demo users are limited by IP address and in total.
+- Email sign-up is turned off, so the site cannot be used to send spam.
+- Every page states that the bank is fictional.
+
+## 11. Testing
+
+Most rules are tested without a browser, because those tests are fast and reliable. Five journeys run in a real browser:
+
+1. Start the demo and reach an account.
+2. Register from an emailed link and log in.
+3. Send money and see the balance and history change.
+4. Lose the reply to a payment, retry, and confirm that money moved once.
+5. Log out and confirm that the account can no longer be seen.
+
+They run in Chromium, Firefox and WebKit, the engine behind Safari. WebKit is close to Safari but not identical, so Safari is also checked by hand before major releases. Automated accessibility checks run during each journey, and journey 3 is repeated using only the keyboard.
+
+## 12. Monitoring and release
+
+| Signal | Why it matters |
+|---|---|
+| JavaScript errors, by browser and release | Shows a fault in one browser |
+| Payments confirmed on screen compared with requests received, by browser | Shows a broken Send button, which the backend cannot see |
+| Loading time and response to taps | Shows a slow site |
+| 3D frame rate and how often quality drops | Shows devices that struggle |
+
+Front-end monitoring never includes balances, names or payment details. Consent is requested where the law requires it.
+
+When a release causes harm, the first step is to return to the previous version. Finding the cause comes afterwards. Earlier versions are kept ready for this.
+
+## 13. Technology (proposed)
+
+| Need | Choice | Reason |
+|---|---|---|
+| Interface | React and TypeScript | Widely used, and types catch contract changes |
+| Build | Vite | Simple and fast. The sign-up link already uses its default port |
+| 3D | Three.js with React Three Fiber | Lets the scene share state with the rest of the app |
+| Server data | TanStack Query | Handles caching, retries and refresh on return |
+| Contract types | openapi-typescript | Generates types without adding code to the site |
+| Mocks | Mock Service Worker | The app makes real requests, which are answered in the browser |
+| Tests | Vitest and Playwright | Fast rule tests, and all three browser engines |
+
+TanStack Query's automatic retries are not used for payments, which follow section 4.
+
+## 14. Delivery plan
+
+| Step | Outcome | Backend |
+|---|---|---|
+| 1. Sign-up | Request a link, then choose a name and password | Already built |
+| 2. Login | Log in, log out and log out everywhere | Already built |
+| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts built, payments in progress, step-up needed |
+| 4. The vaults | Hall, pile, sending and arrivals | Last seen entry needed |
+| 5. Live updates | Server-sent events | Milestone 4 |
+| 6. Demo | Hosted, limited and monitored | Demo users needed |
+
+Step 1 fixes a gap that exists today: sign-up emails link to a page that has not been built. It also proves the contract, generated types, tests and CI on something small.
+
+Visual style is agreed before step 3. Until then, colours, spacing and fonts are kept as named values so that they can be changed in one place.
+
+## 15. Open questions
+
+1. What is the product called?
+2. What is the visual style of the book and the vaults?
+3. How does a sender find a recipient, and how do they check it is the right person?
+4. What counts as a large payment?
+5. Which balances add each kind of treasure?
+6. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
+7. Where is the demo hosted, and how often is it wiped?
