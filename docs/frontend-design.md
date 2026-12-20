@@ -38,6 +38,7 @@ The project is a portfolio piece, so the first real user is an interviewer with 
 ### Later
 
 - More account types, such as silver and a notice account
+- Arranged overdrafts
 - A troll that carries very large payments
 - Passkeys
 - Push notifications when the site is closed
@@ -46,6 +47,7 @@ The project is a portfolio piece, so the first real user is an interviewer with 
 ### Out of scope
 
 - ISAs, which bring tax rules and allowances
+- Credit accounts, which need statements, interest and credit checks
 - A third, "2.5D" view
 - Walking freely around the 3D world
 
@@ -65,13 +67,21 @@ The book opens first. The 3D mode downloads in the background and is offered onc
 
 The hall works like a level select in a game. The camera is fixed, and the user moves between doors and picks one. This avoids movement controls and lets each door be an ordinary button.
 
-The door and room are chosen by account type, so a new type needs new artwork but no new screens. A notice account could be a pit that is hard to climb out of, because the backend would enforce a real notice period. The interface never makes withdrawing harder than the account's rules do.
+The door and room are chosen by account type, so a new type needs new artwork but no new screens. A notice account could have a door with a large clock, because the backend would enforce a real notice period. The interface never makes withdrawing harder than the account's rules do.
 
 ### The pile
 
 - The pile suggests the balance and does not count it. Larger balances add heaps, chests and rubies.
 - When no dwarf is carrying anything, an empty floor always means a balance of zero. Any money at all shows at least one coin.
 - The exact balance is always shown as text.
+
+### Overdrafts
+
+Overdrafts are designed for and built later.
+
+- Borrowed money must visibly come from the bank, such as gold taken from the vault's walls. It is never shown as part of the user's pile.
+- Before a payment uses the overdraft, the form says so, for example "This will use £50.00 of your overdraft".
+- Messages about borrowing stay plain, because debt is not funny for someone who is struggling.
 
 ### The dwarfs
 
@@ -123,6 +133,19 @@ Dwarfs follow fixed routes and do not navigate freely.
 - Traffic is one-way, with separate tracks in and out of the tunnel.
 - Routes are spaced so that dwarfs never need to react to each other.
 
+### Sign-up
+
+The page reached from the emailed link asks for a name and password. The link's token is removed from the address bar once it is read.
+
+| Reply | Keep | Clear | Message |
+|---|---|---|---|
+| `password_breached` | Name and link | Password | The password has appeared in a data breach. Focus moves to the password |
+| `registration_link_invalid` | Nothing | Password and link | The link has expired or been used, with options to request a new one or log in |
+| No reply | Everything, in memory only | Nothing | The account may not have been created. Try again |
+| `registration_link_invalid` after no reply | Nothing | Password and link | The account may already be set up. Try logging in |
+
+The last row matters because the first attempt may have worked with only its reply lost. The link works once, so trying again cannot create a second account. The page cannot offer to resend a link itself, because it knows the token and not the email address.
+
 ## 4. Sending a payment safely
 
 The browser creates the idempotency key. **A key belongs to one intended payment, not to a page visit.**
@@ -163,6 +186,7 @@ Tabs opened before a release keep running the old front end. Breaking changes ar
 | Change | Reason |
 |---|---|
 | `name` on accounts, returned by `GET /accounts` | Tells several accounts apart |
+| `availableBalance` and `overdraftLimit` on accounts | Screens do not assume that the balance is what can be spent. Until overdrafts are built, the limit is zero |
 | `reauthentication_required` error, and the time the user last proved who they are on each session | Step-up authentication |
 | A way to mark background requests so that they do not extend the session | Keeps the 15-minute limit working |
 | `/api` prefix | One origin for the site and API |
@@ -272,6 +296,8 @@ When a release causes harm, the first step is to return to the previous version.
 | Interface | React and TypeScript | Widely used, and types catch contract changes |
 | Build | Vite | Simple and fast. The sign-up link already uses its default port |
 | 3D | Three.js with React Three Fiber | Lets the scene share state with the rest of the app |
+| Page addresses | React Router | The sign-up link needs its own page |
+| Text | react-i18next | Keeps text in translation files |
 | Server data | TanStack Query | Handles caching, retries and refresh on return |
 | Contract types | openapi-typescript | Generates types without adding code to the site |
 | Mocks | Mock Service Worker | The app makes real requests, which are answered in the browser |
@@ -300,7 +326,8 @@ Visual style is agreed before step 3. Until then, colours, spacing and fonts are
 2. What is the visual style of the book and the vaults?
 3. How does a sender find a recipient, and how do they check it is the right person?
 4. What counts as a large payment?
-5. Which balances add each kind of treasure?
-6. How long do the shortest and longest scenes last?
-7. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
-8. Where is the demo hosted, and how often is it wiped?
+5. How does the vault show borrowed money, and where does the account page show `availableBalance`?
+6. Which balances add each kind of treasure?
+7. How long do the shortest and longest scenes last?
+8. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
+9. Where is the demo hosted, and how often is it wiped?
