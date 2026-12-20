@@ -51,4 +51,12 @@ public class UserRepository {
                 .query(UUID.class)
                 .optional();
     }
+
+    public Optional<UUID> changePassword(String email, String passwordHash) {
+        return jdbc.sql("UPDATE users SET password_hash = :passwordHash WHERE email = :email RETURNING id")
+                .param("email", email)
+                .param("passwordHash", passwordHash)
+                .query(UUID.class)
+                .optional();
+    }
 }

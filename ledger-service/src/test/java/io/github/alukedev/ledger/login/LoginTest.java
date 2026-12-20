@@ -89,7 +89,7 @@ class LoginTest {
     @Test
     void requestsWithoutValidSessionAreRejected() {
         assertThat(mvc.get().uri("/users/me")).hasStatus(401);
-        assertThat(me(new Cookie(SessionCookie.NAME, SecretToken.generate().value()))).hasStatus(401);
+        assertThat(me(new Cookie(LoginCookie.SESSION.name(), SecretToken.generate().value()))).hasStatus(401);
         assertThat(mvc.get().uri("/actuator/metrics")).hasStatus(401);
     }
 
@@ -286,7 +286,7 @@ class LoginTest {
     }
 
     private static Cookie sessionCookie(MvcTestResult response) {
-        return response.getResponse().getCookie(SessionCookie.NAME);
+        return response.getResponse().getCookie(LoginCookie.SESSION.name());
     }
 
     private static String randomIpAddress() {

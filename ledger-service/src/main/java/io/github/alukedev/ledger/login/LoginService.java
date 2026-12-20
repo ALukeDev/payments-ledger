@@ -24,6 +24,7 @@ class LoginService {
 
     private final UserRepository users;
     private final SessionRepository sessions;
+    private final TrustedDeviceRepository devices;
     private final SecurityEventRepository events;
     private final LoginAttemptLimiter limiter;
     private final PasswordEncoder passwordEncoder;
@@ -35,6 +36,7 @@ class LoginService {
     LoginService(
             UserRepository users,
             SessionRepository sessions,
+            TrustedDeviceRepository devices,
             SecurityEventRepository events,
             LoginAttemptLimiter limiter,
             PasswordEncoder passwordEncoder,
@@ -43,6 +45,7 @@ class LoginService {
             ObservationRegistry observations) {
         this.users = users;
         this.sessions = sessions;
+        this.devices = devices;
         this.events = events;
         this.limiter = limiter;
         this.passwordEncoder = passwordEncoder;
@@ -52,10 +55,17 @@ class LoginService {
         this.unmatchableHash = passwordEncoder.encode(SecretToken.generate().value());
     }
 
-    SecretToken logIn(String requestedEmail, String password, ClientDetails client) {
+    LoginResult logIn(
+            String requestedEmail, String password, Optional<SecretToken> device, ClientDetails client) {
         String email = EmailAddress.normalise(requestedEmail);
+        Optional<SecretToken> trustedDevice =
+                device.filter(token -> devices.isTrustedFor(token, email, Instant.now()));
         try {
-            limiter.recordAttempt(email, client.ipAddress(), Instant.now());
+            if (trustedDevice.isPresent()) {
+                limiter.recordTrustedDeviceAttempt(trustedDevice.get(), client.ipAddress(), Instant.now());
+            } else {
+                limiter.recordAttempt(email, client.ipAddress(), Instant.now());
+            }
         } catch (TooManyAttemptsException e) {
             count("too_many_attempts");
             throw e;
@@ -79,16 +89,23 @@ class LoginService {
             throw new LoginFailedException();
         }
 
-        SecretToken token = SecretToken.generate();
+        SecretToken session = SecretToken.generate();
+        Optional<SecretToken> newDevice =
+                trustedDevice.isPresent() ? Optional.empty() : Optional.of(SecretToken.generate());
         transactions.executeWithoutResult(transaction -> {
             Instant now = Instant.now();
-            sessions.create(token, userId, now);
+            sessions.create(session, userId, now);
+            trustedDevice.ifPresent(token -> {
+                devices.recordUse(token, now);
+                limiter.clearDevice(token);
+            });
+            newDevice.ifPresent(token -> devices.create(token, userId, now));
             events.record(userId, SecurityEventType.LOGIN_SUCCEEDED, client, now);
             limiter.clearAccount(email);
         });
         count("succeeded");
         log.atInfo().addKeyValue("user_id", userId).log("Login succeeded");
-        return token;
+        return new LoginResult(session, newDevice);
     }
 
     void logOut(CurrentSession session, ClientDetails client) {
@@ -101,9 +118,13 @@ class LoginService {
     void logOutEverywhere(CurrentSession session, ClientDetails client) {
         transactions.executeWithoutResult(transaction -> {
             sessions.deleteAll(session.userId());
+            devices.deleteAll(session.userId());
             events.record(session.userId(), SecurityEventType.LOGGED_OUT_EVERYWHERE, client, Instant.now());
         });
         log.atInfo().addKeyValue("user_id", session.userId()).log("Logged out everywhere");
+    }
+
+    record LoginResult(SecretToken session, Optional<SecretToken> newDevice) {
     }
 
     private boolean matches(String password, String hash) {

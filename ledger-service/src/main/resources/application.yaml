@@ -24,6 +24,8 @@ ledger:
     attempt-window: 15m
     attempts-per-account: 10
     attempts-per-ip-address: 100
+    device-lifetime: 90d
+    device-idle-timeout: 30d
   idempotency:
     key-lifetime: 24h
   reconciliation:
@@ -33,6 +35,9 @@ ledger:
     breach-check-timeout: 2s
   registration:
     link-lifetime: 1h
+    resend-cooldown: 1m
+  password-reset:
+    link-lifetime: 15m
     resend-cooldown: 1m
 
 management:

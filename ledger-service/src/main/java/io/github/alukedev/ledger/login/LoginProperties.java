@@ -14,5 +14,7 @@ record LoginProperties(
         @NotNull Duration activityInterval,
         @NotNull Duration attemptWindow,
         @Positive int attemptsPerAccount,
-        @Positive int attemptsPerIpAddress) {
+        @Positive int attemptsPerIpAddress,
+        @NotNull Duration deviceLifetime,
+        @NotNull Duration deviceIdleTimeout) {
 }

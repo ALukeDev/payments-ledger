@@ -1,10 +1,10 @@
-package io.github.alukedev.ledger.registration;
+package io.github.alukedev.ledger.password;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
 
-class BreachedPasswordException extends ErrorResponseException {
+public class BreachedPasswordException extends ErrorResponseException {
 
     BreachedPasswordException() {
         super(HttpStatus.UNPROCESSABLE_CONTENT, problem(), null);

@@ -26,7 +26,7 @@ class SessionAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        SessionCookie.read(request).ifPresent(token -> sessions.findActiveUser(token, Instant.now())
+        LoginCookie.SESSION.read(request).ifPresent(token -> sessions.findActiveUser(token, Instant.now())
                 .ifPresent(userId -> authenticate(userId, token)));
         chain.doFilter(request, response);
     }

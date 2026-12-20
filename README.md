@@ -36,7 +36,7 @@ The tests start their own containers. `docker compose down` stops the local data
 ## Roadmap
 
 - [x] Foundation: service, database, migrations, tests and CI
-- [ ] Login
+- [x] Login, including trusted devices and password reset
 - [ ] Accounts and transfers
 - [ ] Events and notifications
 - [ ] Dashboards, alerts and load tests
