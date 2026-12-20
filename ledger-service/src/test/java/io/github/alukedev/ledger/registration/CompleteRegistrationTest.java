@@ -3,6 +3,7 @@ package io.github.alukedev.ledger.registration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.github.alukedev.ledger.BreachedPasswordServer;
 import io.github.alukedev.ledger.ContainersTestConfiguration;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;

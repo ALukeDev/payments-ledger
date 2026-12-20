@@ -23,10 +23,21 @@ class LoginAttemptLimiter {
         check(accountSubject(email), properties.attemptsPerAccount(), now);
     }
 
+    void recordTrustedDeviceAttempt(SecretToken device, String ipAddress, Instant now) {
+        check(ipAddressSubject(ipAddress), properties.attemptsPerIpAddress(), now);
+        check(deviceSubject(device), properties.attemptsPerAccount(), now);
+    }
+
     void clearAccount(String email) {
-        jdbc.sql("DELETE FROM login_attempts WHERE subject_hash = :subject")
-                .param("subject", accountSubject(email))
-                .update();
+        clear(accountSubject(email));
+    }
+
+    void clearDevice(SecretToken device) {
+        clear(deviceSubject(device));
+    }
+
+    private void clear(byte[] subject) {
+        jdbc.sql("DELETE FROM login_attempts WHERE subject_hash = :subject").param("subject", subject).update();
     }
 
     void deleteExpired(Instant now) {
@@ -58,6 +69,10 @@ class LoginAttemptLimiter {
 
     private static byte[] accountSubject(String email) {
         return new SecretToken("account:" + email).hash();
+    }
+
+    private static byte[] deviceSubject(SecretToken device) {
+        return new SecretToken("device:" + device.value()).hash();
     }
 
     private static byte[] ipAddressSubject(String ipAddress) {

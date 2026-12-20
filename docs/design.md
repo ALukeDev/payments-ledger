@@ -109,7 +109,9 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
-| `login_attempts` | subject_hash, attempts, window_ends | Counts attempts per account and IP address. Both are stored as hashes |
+| `login_attempts` | subject_hash, attempts, window_ends | Counts attempts per account, IP address and trusted device. All are stored as hashes |
+| `trusted_devices` | token_hash, user_id, created_at, last_used_at, expires_at | One row per browser that has logged in. Only a hash of the token is stored |
+| `password_reset_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
 
 ### Balances
@@ -215,6 +217,8 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `POST /sessions` | Log in |
 | `DELETE /sessions/current` | Log out |
 | `DELETE /sessions` | Log out everywhere |
+| `POST /password-resets` | Request a reset link, always `202` for a valid email address |
+| `POST /password-resets/complete` | Use the link to choose a new password |
 | `GET /users/me` | View the signed-in user |
 | `POST /accounts` | Open an account |
 | `POST /accounts/{id}/test-deposits` | Add up to £10,000 of test money. The endpoint only exists when enabled, which is in local development and tests |
@@ -260,10 +264,31 @@ Login flows are written in this project. Password hashing uses Spring Security a
 - **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
 - **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
 - **Login attempts** are limited to 10 per account and 100 per IP address every 15 minutes. A successful login resets the account's count. The same limits apply to unknown emails.
-- **Trusted devices** skip the account limit. Without this, someone could use up the attempts on purpose to keep the owner out, so login must not be released before it is in place.
-- **Password reset** is by email.
+- **Trusted devices** skip the account limit, so someone using up the attempts on purpose cannot keep the owner out. See below.
 - **Sign-in history** is kept separately from sessions, so it survives logout.
 - **Failed logins** give the same error and do the same work whether or not the email address is registered. The real reason is only recorded internally.
+
+### Trusted devices
+
+A successful login sets a second cookie, `__Host-device`, holding a random token. Only its hash is stored.
+
+- **On a later login** from that browser to the same account, the account limit is replaced by a limit of 10 attempts for that device. The IP address limit still applies. A stolen laptop therefore cannot guess without limit.
+- **Trust comes from the password alone for now.** It only lifts the account limit, which is no help to someone who already has the password. Once two-factor login exists, a device will be trusted only after both factors, because "remember this device" will then also skip the second step.
+- **Expiry** is 30 days without a login from that device, or 90 days in total. The idle limit covers a sold or forgotten computer. Neither limit stops a thief who keeps using the device, so revoking is the real control.
+- **Revoking.** Log out everywhere and password reset both remove every trusted device. Logging out of one session leaves the device trusted.
+
+### Password reset
+
+1. The user enters an email address and is always told to check their inbox.
+2. A registered address is sent a reset link. An unknown address is sent nothing.
+3. The link lets the user choose a new password, which goes through the same length and breach checks as registration.
+4. The user then logs in with the new password.
+
+- **Links** expire after 15 minutes and work once. A reset link is as good as the password, so it lives much shorter than a sign-up link. Requesting a new link cancels the old one, with the same one-minute cooldown as registration.
+- **The response and the work are the same** for registered and unknown addresses. A link row is stored for every request, and the email is sent in the background.
+- **A successful reset** ends every session, revokes every trusted device, clears the account's login attempts, records a `PASSWORD_RESET` security event and emails a notice that the password was changed. All of this except the email happens in one transaction.
+- **No automatic login.** Signing in straight from the link would let anyone who can read the user's email skip two-factor login once it exists. Sending the user through the login page also keeps every sign-in on one path.
+- **The token is in the request body**, not the URL path, so it does not appear in access logs.
 
 ### Access control
 
@@ -281,6 +306,8 @@ Login flows are written in this project. Password hashing uses Spring Security a
 | Replayed payment request | Idempotency key |
 | Password guessing | Rate limits and slow password hashing |
 | Stolen session | Short inactivity limit and log out everywhere |
+| Stolen device | Per-device attempt limit, and log out everywhere or password reset revokes trust |
+| Stolen reset link | 15-minute lifetime, single use, and an email when the password changes |
 | Locking someone out on purpose | Trusted devices skip the account limit |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
@@ -317,6 +344,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Transfer rate, errors and latency | Health of the main user journey |
 | Registration outcomes and email failures | Shows people unable to sign up |
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
+| Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
 | Kafka consumer lag | Shows notifications falling behind |
 | Reconciliation differences | Any value above zero is an incident |

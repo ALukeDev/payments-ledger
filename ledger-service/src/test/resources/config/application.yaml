@@ -10,3 +10,5 @@ ledger:
   registration:
     completion-page: https://app.ledger.test/register/complete
     mail-from: no-reply@ledger.test
+  password-reset:
+    page: https://app.ledger.test/password-reset/complete

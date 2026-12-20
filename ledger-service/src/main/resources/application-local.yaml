@@ -11,6 +11,8 @@ ledger:
   registration:
     completion-page: http://localhost:5173/register/complete
     mail-from: no-reply@ledger.test
+  password-reset:
+    page: http://localhost:5173/password-reset/complete
   test-deposits:
     enabled: true
   reconciliation:

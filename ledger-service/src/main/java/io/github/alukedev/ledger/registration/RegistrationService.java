@@ -1,16 +1,14 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.password.BreachedPasswordException;
+import io.github.alukedev.ledger.password.PasswordPolicy;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.UserRepository;
-import io.micrometer.observation.Observation;
-import io.micrometer.observation.ObservationRegistry;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.password.CompromisedPasswordChecker;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -22,32 +20,26 @@ class RegistrationService {
     private final RegistrationLinkRepository links;
     private final UserRepository users;
     private final RegistrationMailer mailer;
-    private final CompromisedPasswordChecker breachedPasswords;
-    private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicy passwords;
     private final TransactionOperations transactions;
     private final RegistrationProperties properties;
     private final RegistrationMetrics metrics;
-    private final ObservationRegistry observations;
 
     RegistrationService(
             RegistrationLinkRepository links,
             UserRepository users,
             RegistrationMailer mailer,
-            CompromisedPasswordChecker breachedPasswords,
-            PasswordEncoder passwordEncoder,
+            PasswordPolicy passwords,
             TransactionOperations transactions,
             RegistrationProperties properties,
-            RegistrationMetrics metrics,
-            ObservationRegistry observations) {
+            RegistrationMetrics metrics) {
         this.links = links;
         this.users = users;
         this.mailer = mailer;
-        this.breachedPasswords = breachedPasswords;
-        this.passwordEncoder = passwordEncoder;
+        this.passwords = passwords;
         this.transactions = transactions;
         this.properties = properties;
         this.metrics = metrics;
-        this.observations = observations;
     }
 
     void start(String requestedEmail) {
@@ -83,13 +75,7 @@ class RegistrationService {
         if (!links.isUsable(token, Instant.now())) {
             throw new InvalidRegistrationLinkException();
         }
-        boolean breached = Observation.createNotStarted("ledger.password.breach-check", observations)
-                .observe(() -> breachedPasswords.check(password).isCompromised());
-        if (breached) {
-            throw new BreachedPasswordException();
-        }
-        String passwordHash = Observation.createNotStarted("ledger.password.hash", observations)
-                .observe(() -> passwordEncoder.encode(password));
+        String passwordHash = passwords.hashNewPassword(password);
 
         return transactions.execute(transaction -> {
             Instant now = Instant.now();

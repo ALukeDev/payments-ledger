@@ -20,7 +20,9 @@ class SecurityConfiguration {
     private static final RequestMatcher[] PUBLIC_POSTS = {
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/registrations"),
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/registrations/complete"),
-        PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/sessions")
+        PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/sessions"),
+        PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/password-resets"),
+        PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/password-resets/complete")
     };
 
     @Bean

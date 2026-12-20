@@ -1,7 +1,7 @@
 package io.github.alukedev.ledger.login;
 
+import io.github.alukedev.ledger.login.LoginService.LoginResult;
 import io.github.alukedev.ledger.security.CurrentSession;
-import io.github.alukedev.ledger.security.SecretToken;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -27,21 +27,26 @@ class LoginController {
 
     @PostMapping("/sessions")
     ResponseEntity<Void> logIn(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
-        SecretToken token = logins.logIn(body.email(), body.password(), ClientDetails.of(request));
-        return withCookie(SessionCookie.create(token, properties.sessionLifetime()));
+        LoginResult result = logins.logIn(
+                body.email(), body.password(), LoginCookie.DEVICE.read(request), ClientDetails.of(request));
+        ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent().header(
+                HttpHeaders.SET_COOKIE, LoginCookie.SESSION.create(result.session(), properties.sessionLifetime()));
+        result.newDevice().ifPresent(device -> response.header(
+                HttpHeaders.SET_COOKIE, LoginCookie.DEVICE.create(device, properties.deviceLifetime())));
+        return response.build();
     }
 
     @DeleteMapping("/sessions/current")
     ResponseEntity<Void> logOut(@AuthenticationPrincipal CurrentSession session, HttpServletRequest request) {
         logins.logOut(session, ClientDetails.of(request));
-        return withCookie(SessionCookie.clear());
+        return withCookie(LoginCookie.SESSION.clear());
     }
 
     @DeleteMapping("/sessions")
     ResponseEntity<Void> logOutEverywhere(
             @AuthenticationPrincipal CurrentSession session, HttpServletRequest request) {
         logins.logOutEverywhere(session, ClientDetails.of(request));
-        return withCookie(SessionCookie.clear());
+        return withCookie(LoginCookie.SESSION.clear());
     }
 
     private static ResponseEntity<Void> withCookie(String cookie) {

@@ -1,0 +1,108 @@
+package io.github.alukedev.ledger.login;
+
+import io.github.alukedev.ledger.password.BreachedPasswordException;
+import io.github.alukedev.ledger.password.PasswordPolicy;
+import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.user.EmailAddress;
+import io.github.alukedev.ledger.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Instant;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
+
+@Service
+class PasswordResetService {
+
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
+
+    private final PasswordResetLinkRepository links;
+    private final UserRepository users;
+    private final SessionRepository sessions;
+    private final TrustedDeviceRepository devices;
+    private final SecurityEventRepository events;
+    private final LoginAttemptLimiter limiter;
+    private final PasswordResetMailer mailer;
+    private final PasswordPolicy passwords;
+    private final TransactionOperations transactions;
+    private final PasswordResetProperties properties;
+    private final MeterRegistry meters;
+
+    PasswordResetService(
+            PasswordResetLinkRepository links,
+            UserRepository users,
+            SessionRepository sessions,
+            TrustedDeviceRepository devices,
+            SecurityEventRepository events,
+            LoginAttemptLimiter limiter,
+            PasswordResetMailer mailer,
+            PasswordPolicy passwords,
+            TransactionOperations transactions,
+            PasswordResetProperties properties,
+            MeterRegistry meters) {
+        this.links = links;
+        this.users = users;
+        this.sessions = sessions;
+        this.devices = devices;
+        this.events = events;
+        this.limiter = limiter;
+        this.mailer = mailer;
+        this.passwords = passwords;
+        this.transactions = transactions;
+        this.properties = properties;
+        this.meters = meters;
+    }
+
+    void start(String requestedEmail) {
+        String email = EmailAddress.normalise(requestedEmail);
+        SecretToken token = SecretToken.generate();
+        boolean saved = links.saveUnlessRecentlySent(
+                email, token, Instant.now(), properties.linkLifetime(), properties.resendCooldown());
+        if (saved && users.existsByEmail(email)) {
+            mailer.sendLink(email, token);
+        }
+    }
+
+    void complete(SecretToken token, String password, ClientDetails client) {
+        try {
+            ResetUser reset = reset(token, password, client);
+            count("completed");
+            log.atInfo().addKeyValue("user_id", reset.userId()).log("Password reset");
+            mailer.sendPasswordChanged(reset.email());
+        } catch (InvalidPasswordResetLinkException e) {
+            count("link_invalid");
+            throw e;
+        } catch (BreachedPasswordException e) {
+            count("password_breached");
+            throw e;
+        }
+    }
+
+    private ResetUser reset(SecretToken token, String password, ClientDetails client) {
+        if (!links.isUsable(token, Instant.now())) {
+            throw new InvalidPasswordResetLinkException();
+        }
+        String passwordHash = passwords.hashNewPassword(password);
+
+        return transactions.execute(transaction -> {
+            Instant now = Instant.now();
+            String email = links.consume(token, now).orElseThrow(InvalidPasswordResetLinkException::new);
+            UUID userId = users.changePassword(email, passwordHash)
+                    .orElseThrow(InvalidPasswordResetLinkException::new);
+            sessions.deleteAll(userId);
+            devices.deleteAll(userId);
+            limiter.clearAccount(email);
+            events.record(userId, SecurityEventType.PASSWORD_RESET, client, now);
+            return new ResetUser(userId, email);
+        });
+    }
+
+    private void count(String outcome) {
+        meters.counter("ledger.password-resets", "outcome", outcome).increment();
+    }
+
+    private record ResetUser(UUID userId, String email) {
+    }
+}
