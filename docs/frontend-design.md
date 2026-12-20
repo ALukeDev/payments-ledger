@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Andrew Luke |
 | **Status** | Draft |
-| **Last updated** | 2026-12-18 |
+| **Last updated** | 2026-12-20 |
 
 ## 1. Summary
 
@@ -31,13 +31,14 @@ The project is a portfolio piece, so the first real user is an interviewer with 
 
 - Register, log in and log out
 - The book: accounts, balances, history and sending money
-- The vaults: hall, one basic vault, treasure pile, sending and arrivals
+- The vaults: hall, one basic vault, treasure pile and dwarfs carrying payments
 - Public demo
 - British English, built so that other languages can be added
 
 ### Later
 
 - More account types, such as silver and a notice account
+- A troll that carries very large payments
 - Passkeys
 - Push notifications when the site is closed
 - Read-only vaults for accounts at other banks, using a provider's test banks
@@ -71,25 +72,45 @@ The door and room are chosen by account type, so a new type needs new artwork bu
 - The pile suggests the balance and does not count it. Larger balances add heaps, chests and rubies.
 - The exact balance is always shown as text.
 
-### Sending money
+### The dwarfs
 
-A dwarf carts the money away.
+The vault is a glimpse of the bank at work. The front door is the user's. Dwarfs come and go through a tunnel at the back, so money moves whether or not anyone is looking.
 
-| State | Scene | Balance | Message |
+Dwarfs appear only to carry a payment, then leave. A quiet vault holds just the pile. Seeing someone else's payment arrive is a rare surprise, because the pile is the main feature. Payments are never replayed later.
+
+### Sending from the vault
+
+A dwarf waits by the pile with a shovel and a wheelbarrow while the send form is open.
+
+| Moment | Scene | Balance | Message |
 |---|---|---|---|
-| Sending | Coins are loaded onto the cart | Unchanged | "Sending £50.00" |
-| Confirmed | The cart leaves | Updated | "Sent" |
-| Rejected | Coins return to the pile | Unchanged | The reason |
-| Unknown | The cart is in the tunnel | Unchanged | "Checking your payment. You don't need to send it again" |
+| Amount entered | Shovels that much into the barrow, then waits | Unchanged | "Ready to send £50.00" |
+| Amount changed | Adds more or tips some back | Unchanged | The new amount |
+| Form closed | Tips it all back and leaves | Unchanged | None |
+| Send pressed | Sets off for the tunnel | Unchanged | "Sending £50.00" |
+| Confirmed | Leaves through the tunnel | Updated | "Sent" |
+| Rejected | Comes back and tips it onto the pile | Unchanged | The reason |
+| Unknown | Waits in the tunnel | Unchanged | "Checking your payment. You don't need to send it again" |
 
-### Money that arrived while away
+- Shovelling starts after a short pause in typing, so typing 500 does not load 5, then 50, then 500.
+- Send never waits for the shovelling. If it is pressed early, the request goes at once and the dwarf catches up.
 
-The dwarf waits at the vault door with any money that has arrived since the user last looked. Opening the vault tips it onto the pile.
+### Payments already under way
 
-- Several payments arrive as one delivery, sized by their total. A large one brings a chest or rubies.
-- The balance already includes the money. The message says it has arrived, for example "3 payments arrived while you were away: £120.00", so nobody thinks it must be collected.
-- The animation can be skipped.
-- The server stores the last entry seen for each account, so a delivery is not replayed on another device. The front end reports the newest entry it displayed, not the current time, so a payment that lands during the animation is not missed.
+Other payments, such as money arriving or a payment sent from the book, start their scene at the moment the payment was made. Larger amounts take longer to shovel, so their scenes last longer.
+
+If the user opens the vault during a scene, they join it part-way through. The position is worked out from the time since the payment, not from when the page loaded, so refreshing does not restart it. The server's clock is used, because the clock on a device can be wrong. Once the scene's length has passed, the payment is simply part of the pile.
+
+- The pile starts without the loads still being carried in, and never below empty. It always ends at the current balance.
+- A payment loaded by the dwarf in this vault is remembered by the tab, so a refresh does not show it being shovelled again.
+
+### Moving around the pile
+
+Dwarfs follow fixed routes and do not navigate freely.
+
+- There are five places to work around the pile, each with its own route, so at most five dwarfs appear. Further payments go straight into the pile.
+- Traffic is one-way, with separate tracks in and out of the tunnel.
+- Where two routes run side by side, dwarfs glance, nod or lean aside. This looks like avoidance without having to calculate it.
 
 ## 4. Sending a payment safely
 
@@ -131,7 +152,6 @@ Tabs opened before a release keep running the old front end. Breaking changes ar
 | Change | Reason |
 |---|---|
 | `name` on accounts, returned by `GET /accounts` | Tells several accounts apart |
-| Last seen entry for each account, and an endpoint to update it | Arrivals |
 | `reauthentication_required` error, and the time the user last proved who they are on each session | Step-up authentication |
 | A way to mark background requests so that they do not extend the session | Keeps the 15-minute limit working |
 | `/api` prefix | One origin for the site and API |
@@ -163,7 +183,7 @@ The target is WCAG 2.2 AA.
 - The book supports every task by keyboard and screen reader.
 - Payment states are announced through a live region, because the page does not reload.
 - In the vaults, controls and text are HTML placed over the scene. The scene itself is hidden from screen readers.
-- The reduced motion setting on the user's device is followed automatically. Coins fade instead of flying, and the camera does not move. The same choice is in the app's settings.
+- The reduced motion setting on the user's device is followed automatically. Dwarfs and loads fade in and out instead of walking, and the camera does not move. The same choice is in the app's settings.
 - Colour is never the only sign of money in or out.
 
 ## 8. Localisation
@@ -255,7 +275,7 @@ TanStack Query's automatic retries are not used for payments, which follow secti
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out and log out everywhere | Already built |
 | 3. The book | Accounts, history, safe payments and step-up prompt | Accounts built, payments in progress, step-up needed |
-| 4. The vaults | Hall, pile, sending and arrivals | Last seen entry needed |
+| 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |
 
@@ -270,5 +290,6 @@ Visual style is agreed before step 3. Until then, colours, spacing and fonts are
 3. How does a sender find a recipient, and how do they check it is the right person?
 4. What counts as a large payment?
 5. Which balances add each kind of treasure?
-6. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
-7. Where is the demo hosted, and how often is it wiped?
+6. How long do the shortest and longest scenes last?
+7. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
+8. Where is the demo hosted, and how often is it wiped?
