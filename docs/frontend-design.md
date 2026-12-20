@@ -37,7 +37,7 @@ The project is a portfolio piece, so the first real user is an interviewer with 
 
 ### Later
 
-- More account types, such as silver and a notice account
+- More account types, such as a silver account
 - Arranged overdrafts
 - A troll that carries very large payments
 - Passkeys
@@ -67,7 +67,7 @@ The book opens first. The 3D mode downloads in the background and is offered onc
 
 The hall works like a level select in a game. The camera is fixed, and the user moves between doors and picks one. This avoids movement controls and lets each door be an ordinary button.
 
-The door and room are chosen by account type, so a new type needs new artwork but no new screens. A notice account could have a door with a large clock, because the backend would enforce a real notice period. The interface never makes withdrawing harder than the account's rules do.
+The door and room are chosen by account type, so a new type needs new artwork but no new screens. The interface never makes withdrawing harder than the account's rules do.
 
 ### The pile
 
