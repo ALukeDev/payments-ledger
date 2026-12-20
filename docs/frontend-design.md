@@ -70,6 +70,7 @@ The door and room are chosen by account type, so a new type needs new artwork bu
 ### The pile
 
 - The pile suggests the balance and does not count it. Larger balances add heaps, chests and rubies.
+- When no dwarf is carrying anything, an empty floor always means a balance of zero. Any money at all shows at least one coin.
 - The exact balance is always shown as text.
 
 ### The dwarfs
@@ -78,31 +79,41 @@ The vault is a glimpse of the bank at work. The front door is the user's. Dwarfs
 
 Dwarfs appear only to carry a payment, then leave. A quiet vault holds just the pile. Seeing someone else's payment arrive is a rare surprise, because the pile is the main feature. Payments are never replayed later.
 
+What a dwarf carries suggests the size of the payment. It is never an exact count, and the exact amount is always shown as text.
+
+| Payment | Load |
+|---|---|
+| Up to £10 | One coin, in his hand |
+| Up to £100 | A bag |
+| Up to £1,000 | A wheelbarrow, filled with a shovel |
+| Over £1,000 | A chest on a cart |
+
 ### Sending from the vault
 
-A dwarf waits by the pile with a shovel and a wheelbarrow while the send form is open.
+A dwarf waits by the pile while the send form is open.
 
 | Moment | Scene | Balance | Message |
 |---|---|---|---|
-| Amount entered | Shovels that much into the barrow, then waits | Unchanged | "Ready to send £50.00" |
-| Amount changed | Adds more or tips some back | Unchanged | The new amount |
-| Form closed | Tips it all back and leaves | Unchanged | None |
+| Amount entered | Gathers a load of about that size, then waits | Unchanged | "Ready to send £50.00" |
+| Amount changed | Adds more, puts some back or switches to a different load | Unchanged | The new amount |
+| More than the balance | Scrapes the floor bare, then turns and shrugs | Unchanged | "You don't have enough money" |
+| Form closed | Puts it all back and leaves | Unchanged | None |
 | Send pressed | Sets off for the tunnel | Unchanged | "Sending £50.00" |
 | Confirmed | Leaves through the tunnel | Updated | "Sent" |
-| Rejected | Comes back and tips it onto the pile | Unchanged | The reason |
+| Rejected | Comes back and returns it to the pile | Unchanged | The reason |
 | Unknown | Waits in the tunnel | Unchanged | "Checking your payment. You don't need to send it again" |
 
-- Shovelling starts after a short pause in typing, so typing 500 does not load 5, then 50, then 500.
-- Send never waits for the shovelling. If it is pressed early, the request goes at once and the dwarf catches up.
+- Gathering starts after a short pause in typing, so typing 500 does not load 5, then 50, then 500.
+- Send never waits for the dwarf. If it is pressed early, the request goes at once and he catches up.
 
 ### Payments already under way
 
-Other payments, such as money arriving or a payment sent from the book, start their scene at the moment the payment was made. Larger amounts take longer to shovel, so their scenes last longer.
+Other payments, such as money arriving or a payment sent from the book, start their scene at the moment the payment was made. Larger loads take longer to gather, so their scenes last longer.
 
 If the user opens the vault during a scene, they join it part-way through. The position is worked out from the time since the payment, not from when the page loaded, so refreshing does not restart it. The server's clock is used, because the clock on a device can be wrong. Once the scene's length has passed, the payment is simply part of the pile.
 
 - The pile starts without the loads still being carried in, and never below empty. It always ends at the current balance.
-- A payment loaded by the dwarf in this vault is remembered by the tab, so a refresh does not show it being shovelled again.
+- A payment loaded by the dwarf in this vault is remembered by the tab, so a refresh does not show it being gathered again.
 
 ### Moving around the pile
 
@@ -110,7 +121,7 @@ Dwarfs follow fixed routes and do not navigate freely.
 
 - There are five places to work around the pile, each with its own route, so at most five dwarfs appear. Further payments go straight into the pile.
 - Traffic is one-way, with separate tracks in and out of the tunnel.
-- Where two routes run side by side, dwarfs glance, nod or lean aside. This looks like avoidance without having to calculate it.
+- Routes are spaced so that dwarfs never need to react to each other.
 
 ## 4. Sending a payment safely
 
