@@ -33,7 +33,7 @@ class AccountController {
     @PostMapping("/accounts")
     ResponseEntity<Account> open(
             @AuthenticationPrincipal CurrentSession session, @Valid @RequestBody OpenAccountRequest request) {
-        Account account = accounts.open(session.userId(), request.type());
+        Account account = accounts.open(session.userId(), AccountType.of(request.type()));
         return ResponseEntity.created(URI.create("/accounts/" + account.id())).body(account);
     }
 

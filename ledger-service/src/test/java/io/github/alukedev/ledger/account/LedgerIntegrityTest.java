@@ -3,23 +3,25 @@ package io.github.alukedev.ledger.account;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.user.UserRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionOperations;
 
-@SpringBootTest
-@Import(ContainersTestConfiguration.class)
+@IntegrationTest
 class LedgerIntegrityTest {
 
     @Autowired
@@ -35,6 +37,9 @@ class LedgerIntegrityTest {
     private UserRepository users;
 
     @Autowired
+    private Ledger ledger;
+
+    @Autowired
     private Reconciliation reconciliation;
 
     @Autowired
@@ -48,7 +53,7 @@ class LedgerIntegrityTest {
     void openFundedAccount() {
         userId = users.createUnlessRegistered(UUID.randomUUID() + "@example.com", "Alice", "hash", Instant.now())
                 .orElseThrow();
-        account = accounts.open(userId, "current").id();
+        account = accounts.open(userId, AccountType.CURRENT).id();
         accounts.deposit(account, userId, 10_000);
         funding = jdbc.sql("SELECT id FROM accounts WHERE type = 'test_funding'").query(UUID.class).single();
     }
@@ -141,6 +146,41 @@ class LedgerIntegrityTest {
                     DELETE FROM entries WHERE transfer_id = '%1$s';
                     DELETE FROM transfers WHERE id = '%1$s'
                     """.formatted(transfer));
+        }
+    }
+
+    @Test
+    void ledgerRefusesToWorkOutsideTransaction() {
+        assertThatThrownBy(() -> ledger.lock(funding, account)).isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void depositsDoNotLockTheFundingAccount() throws Exception {
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?> holder = executor.submit(() -> transactions.executeWithoutResult(transaction -> {
+                jdbc.sql("SELECT id FROM accounts WHERE id = :id FOR NO KEY UPDATE")
+                        .param("id", funding).query(UUID.class).single();
+                held.countDown();
+                awaitQuietly(release);
+            }));
+            held.await();
+            Future<Account> deposit = executor.submit(() -> accounts.deposit(account, userId, 100));
+            try {
+                assertThat(deposit.get(5, TimeUnit.SECONDS).balance()).isEqualTo(10_100);
+            } finally {
+                release.countDown();
+            }
+            holder.get();
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

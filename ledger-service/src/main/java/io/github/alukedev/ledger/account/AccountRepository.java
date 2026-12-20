@@ -7,13 +7,34 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class AccountRepository {
+class AccountRepository {
 
     private static final String GBP = "GBP";
+
+    private static final RowMapper<Account> ACCOUNT = (row, number) -> new Account(
+            row.getObject("id", UUID.class),
+            AccountType.of(row.getString("type")),
+            row.getString("currency"),
+            row.getLong("balance"));
+
+    private static final RowMapper<LockedAccount> LOCKED_ACCOUNT = (row, number) -> new LockedAccount(
+            row.getObject("id", UUID.class),
+            AccountType.of(row.getString("type")),
+            row.getObject("user_id", UUID.class),
+            row.getString("currency"),
+            row.getObject("balance", Long.class));
+
+    private static final RowMapper<Entry> ENTRY = (row, number) -> new Entry(
+            row.getObject("id", UUID.class),
+            row.getObject("transfer_id", UUID.class),
+            TransferType.of(row.getString("type")),
+            row.getLong("amount"),
+            row.getObject("created_at", OffsetDateTime.class).toInstant());
 
     private final JdbcClient jdbc;
 
@@ -21,24 +42,24 @@ public class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    Account open(UUID userId, String type, Instant now) {
+    Account open(UUID userId, AccountType type, Instant now) {
         return jdbc.sql("""
                         INSERT INTO accounts (user_id, type, currency, balance, created_at)
                         VALUES (:userId, :type, :currency, 0, :now)
                         RETURNING id, type, currency, balance
                         """)
                 .param("userId", userId)
-                .param("type", type)
+                .param("type", type.value())
                 .param("currency", GBP)
                 .param("now", utc(now))
-                .query(Account.class)
+                .query(ACCOUNT)
                 .single();
     }
 
     List<Account> findAll(UUID userId) {
         return jdbc.sql("SELECT id, type, currency, balance FROM accounts WHERE user_id = :userId ORDER BY id")
                 .param("userId", userId)
-                .query(Account.class)
+                .query(ACCOUNT)
                 .list();
     }
 
@@ -46,37 +67,36 @@ public class AccountRepository {
         return jdbc.sql("SELECT id, type, currency, balance FROM accounts WHERE id = :id AND user_id = :userId")
                 .param("id", accountId)
                 .param("userId", userId)
-                .query(Account.class)
+                .query(ACCOUNT)
                 .optional();
     }
 
-    public Optional<LockedAccount> lockById(UUID accountId) {
-        return jdbc.sql("SELECT id, user_id, currency, balance FROM accounts WHERE id = :id FOR UPDATE")
-                .param("id", accountId)
-                .query(LockedAccount.class)
-                .optional();
-    }
-
-    public Optional<Account> lock(UUID accountId, UUID userId) {
+    Optional<LockedAccount> lockCustomerAccount(UUID accountId) {
         return jdbc.sql("""
-                        SELECT id, type, currency, balance FROM accounts
-                        WHERE id = :id AND user_id = :userId
+                        SELECT id, type, user_id, currency, balance FROM accounts
+                        WHERE id = :id AND user_id IS NOT NULL
                         FOR UPDATE
                         """)
                 .param("id", accountId)
-                .param("userId", userId)
-                .query(Account.class)
+                .query(LOCKED_ACCOUNT)
                 .optional();
     }
 
-    public UUID systemAccount(String type) {
+    Optional<LockedAccount> findSystemAccount(UUID accountId) {
+        return jdbc.sql("SELECT id, type, user_id, currency, balance FROM accounts WHERE id = :id AND user_id IS NULL")
+                .param("id", accountId)
+                .query(LOCKED_ACCOUNT)
+                .optional();
+    }
+
+    UUID systemAccount(AccountType type) {
         return jdbc.sql("SELECT id FROM accounts WHERE type = :type AND user_id IS NULL")
-                .param("type", type)
+                .param("type", type.value())
                 .query(UUID.class)
                 .single();
     }
 
-    public void addToBalance(UUID accountId, long amount) {
+    void addToBalance(UUID accountId, long amount) {
         jdbc.sql("UPDATE accounts SET balance = balance + :amount WHERE id = :id")
                 .param("amount", amount)
                 .param("id", accountId)
@@ -95,7 +115,7 @@ public class AccountRepository {
                 .param("accountId", accountId)
                 .param("before", before)
                 .param("limit", limit)
-                .query(Entry.class)
+                .query(ENTRY)
                 .list();
     }
 

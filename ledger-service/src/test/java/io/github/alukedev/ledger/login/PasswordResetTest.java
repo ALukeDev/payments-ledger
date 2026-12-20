@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.BreachedPasswordServer;
-import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
@@ -20,40 +20,17 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(ContainersTestConfiguration.class)
+@IntegrationTest
 class PasswordResetTest {
 
     private static final String OLD_PASSWORD = "seven quiet otters paint";
     private static final String NEW_PASSWORD = "nine brave herons dance";
-    private static final String BREACHED_PASSWORD = "password password";
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class BreachCheckConfiguration {
-
-        @Bean
-        BreachedPasswordServer breachedPasswordServer() throws Exception {
-            return new BreachedPasswordServer(BREACHED_PASSWORD);
-        }
-
-        @Bean
-        DynamicPropertyRegistrar breachCheckProperties(BreachedPasswordServer server) {
-            return registry -> registry.add("ledger.passwords.breach-check-url", server::url);
-        }
-    }
 
     @Autowired
     private MockMvcTester mvc;
@@ -173,7 +150,7 @@ class PasswordResetTest {
         saveLink(token);
         double breached = resets("password_breached");
 
-        assertThat(complete(token, BREACHED_PASSWORD))
+        assertThat(complete(token, BreachedPasswordServer.BREACHED_PASSWORD))
                 .hasStatus(422)
                 .bodyJson().extractingPath("$.code").isEqualTo("password_breached");
 

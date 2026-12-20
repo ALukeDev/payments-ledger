@@ -1,9 +1,11 @@
 package io.github.alukedev.ledger.transfer;
 
 import io.github.alukedev.ledger.account.AccountNotFoundException;
-import io.github.alukedev.ledger.account.AccountRepository;
+import io.github.alukedev.ledger.account.Ledger;
 import io.github.alukedev.ledger.account.LockedAccount;
-import io.github.alukedev.ledger.account.TransferRepository;
+import io.github.alukedev.ledger.account.LockedAccounts;
+import io.github.alukedev.ledger.account.PostedTransfer;
+import io.github.alukedev.ledger.account.TransferType;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -20,22 +22,19 @@ class TransferService {
 
     private static final Logger log = LoggerFactory.getLogger(TransferService.class);
 
-    private final AccountRepository accounts;
-    private final TransferRepository transfers;
+    private final Ledger ledger;
     private final IdempotencyKeyRepository keys;
     private final TransactionOperations transactions;
     private final JsonMapper json;
     private final MeterRegistry meters;
 
     TransferService(
-            AccountRepository accounts,
-            TransferRepository transfers,
+            Ledger ledger,
             IdempotencyKeyRepository keys,
             TransactionOperations transactions,
             JsonMapper json,
             MeterRegistry meters) {
-        this.accounts = accounts;
-        this.transfers = transfers;
+        this.ledger = ledger;
         this.keys = keys;
         this.transactions = transactions;
         this.json = json;
@@ -68,16 +67,9 @@ class TransferService {
     }
 
     private StoredResponse transfer(UUID userId, TransferRequest request) {
-        LockedAccount from = null;
-        LockedAccount to = null;
-        for (UUID id : lockOrder(request.fromAccountId(), request.toAccountId())) {
-            LockedAccount locked = accounts.lockById(id).orElseThrow(AccountNotFoundException::new);
-            if (id.equals(request.fromAccountId())) {
-                from = locked;
-            } else {
-                to = locked;
-            }
-        }
+        LockedAccounts locked = ledger.lock(request.fromAccountId(), request.toAccountId());
+        LockedAccount from = locked.from();
+        LockedAccount to = locked.to();
         if (!from.isOwnedBy(userId) || !to.isCustomerAccount()) {
             throw new AccountNotFoundException();
         }
@@ -87,22 +79,16 @@ class TransferService {
                     json.writeValueAsString(TransferProblems.insufficientFunds()));
         }
 
-        Instant now = Instant.now();
-        UUID transferId = transfers.record("payment", from.id(), to.id(), request.amount(), request.currency(), now);
-        accounts.addToBalance(from.id(), -request.amount());
-        accounts.addToBalance(to.id(), request.amount());
+        PostedTransfer posted = ledger.post(TransferType.PAYMENT, locked, request.amount(), request.currency());
         count("completed");
         log.atInfo()
-                .addKeyValue("transfer_id", transferId)
+                .addKeyValue("transfer_id", posted.id())
                 .addKeyValue("from_account_id", from.id())
                 .addKeyValue("to_account_id", to.id())
                 .log("Payment completed");
-        Transfer transfer = new Transfer(transferId, from.id(), to.id(), request.amount(), request.currency(), now);
+        Transfer transfer = new Transfer(
+                posted.id(), from.id(), to.id(), request.amount(), request.currency(), posted.createdAt());
         return new StoredResponse(HttpStatus.CREATED.value(), json.writeValueAsString(transfer));
-    }
-
-    private static UUID[] lockOrder(UUID first, UUID second) {
-        return first.compareTo(second) < 0 ? new UUID[] {first, second} : new UUID[] {second, first};
     }
 
     private void count(String outcome) {

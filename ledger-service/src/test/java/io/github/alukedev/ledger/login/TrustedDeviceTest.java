@@ -4,7 +4,7 @@ import static io.github.alukedev.ledger.login.LoginClient.device;
 import static io.github.alukedev.ledger.login.LoginClient.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
 import jakarta.servlet.http.Cookie;
@@ -17,17 +17,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(ContainersTestConfiguration.class)
+@IntegrationTest
 class TrustedDeviceTest {
 
     private static final String PASSWORD = "seven quiet otters paint";

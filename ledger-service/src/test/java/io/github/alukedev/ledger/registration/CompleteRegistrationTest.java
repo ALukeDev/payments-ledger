@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.BreachedPasswordServer;
-import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,48 +16,26 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(ContainersTestConfiguration.class)
+@IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
 class CompleteRegistrationTest {
 
     private static final String PASSWORD = "seven quiet otters paint";
-    private static final String BREACHED_PASSWORD = "password password";
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class BreachCheckConfiguration {
-
-        @Bean
-        BreachedPasswordServer breachedPasswordServer() throws Exception {
-            return new BreachedPasswordServer(BREACHED_PASSWORD);
-        }
-
-        @Bean
-        DynamicPropertyRegistrar breachCheckProperties(BreachedPasswordServer server) {
-            return registry -> registry.add("ledger.passwords.breach-check-url", server::url);
-        }
-    }
 
     @Autowired
     private MockMvcTester mvc;
@@ -85,8 +63,12 @@ class CompleteRegistrationTest {
 
     @BeforeEach
     void requestLink() {
-        breachedPasswords.setAvailable(true);
         links.saveUnlessRecentlySent(email, token, Instant.now(), Duration.ofHours(1), Duration.ofMinutes(1));
+    }
+
+    @AfterEach
+    void restoreBreachCheck() {
+        breachedPasswords.setAvailable(true);
     }
 
     @Test
@@ -105,7 +87,7 @@ class CompleteRegistrationTest {
         double breached = completions("password_breached");
         double invalid = completions("link_invalid");
 
-        complete(BREACHED_PASSWORD);
+        complete(BreachedPasswordServer.BREACHED_PASSWORD);
         complete(PASSWORD);
         complete(PASSWORD);
 
@@ -150,7 +132,7 @@ class CompleteRegistrationTest {
 
     @Test
     void breachedPasswordLeavesLinkUsable() {
-        assertThat(complete(BREACHED_PASSWORD))
+        assertThat(complete(BreachedPasswordServer.BREACHED_PASSWORD))
                 .hasStatus(422)
                 .bodyJson().extractingPath("$.code").isEqualTo("password_breached");
 

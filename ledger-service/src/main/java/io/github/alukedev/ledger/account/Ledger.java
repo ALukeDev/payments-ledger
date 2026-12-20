@@ -1,0 +1,52 @@
+package io.github.alukedev.ledger.account;
+
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class Ledger {
+
+    private final AccountRepository accounts;
+    private final TransferRepository transfers;
+
+    Ledger(AccountRepository accounts, TransferRepository transfers) {
+        this.accounts = accounts;
+        this.transfers = transfers;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LockedAccounts lock(UUID fromAccountId, UUID toAccountId) {
+        boolean fromFirst = fromAccountId.compareTo(toAccountId) < 0;
+        LockedAccount first = lockOrRead(fromFirst ? fromAccountId : toAccountId);
+        LockedAccount second = lockOrRead(fromFirst ? toAccountId : fromAccountId);
+        return fromFirst ? new LockedAccounts(first, second) : new LockedAccounts(second, first);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PostedTransfer post(TransferType type, LockedAccounts locked, long amount, String currency) {
+        LockedAccount from = locked.from();
+        LockedAccount to = locked.to();
+        Instant now = Instant.now();
+        UUID transferId = transfers.record(type, from.id(), to.id(), amount, currency, now);
+        if (from.isCustomerAccount()) {
+            accounts.addToBalance(from.id(), -amount);
+        }
+        if (to.isCustomerAccount()) {
+            accounts.addToBalance(to.id(), amount);
+        }
+        return new PostedTransfer(transferId, now);
+    }
+
+    public UUID systemAccount(AccountType type) {
+        return accounts.systemAccount(type);
+    }
+
+    private LockedAccount lockOrRead(UUID accountId) {
+        return accounts.lockCustomerAccount(accountId)
+                .or(() -> accounts.findSystemAccount(accountId))
+                .orElseThrow(AccountNotFoundException::new);
+    }
+}
