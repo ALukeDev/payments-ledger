@@ -256,7 +256,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 40,
         "w": 24,
         "h": 5
       },
@@ -305,6 +305,39 @@
           },
           "expr": "ledger_reconciliation_mismatched_accounts",
           "legendFormat": "Accounts with wrong cached balance"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Payments by outcome, last 5 minutes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (outcome) (increase(ledger_payments_total[5m]))",
+          "legendFormat": "{{outcome}}"
         }
       ]
     }

@@ -105,7 +105,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `accounts` | id, user_id, type, currency, balance, created_at | A user can have several accounts. `user_id` and `balance` are empty for system accounts |
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
-| `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key |
+| `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
@@ -188,7 +188,7 @@ An insufficient-funds response is also saved, so a retry with the same key gets 
 
 **Simultaneous payments.** The balance is read only after the lock is held, so the second payment sees the result of the first.
 
-**Deadlocks.** Locking in a fixed order prevents two opposing transfers from blocking each other. If Postgres still reports a deadlock, the transaction is retried a limited number of times.
+**Deadlocks.** Locking in a fixed order prevents two opposing transfers from blocking each other. A test confirms that locking the sender first instead does deadlock. Deadlocks are not retried, because one would mean a bug in the locking order.
 
 ### External transfer
 
@@ -385,6 +385,5 @@ Liveness and readiness report on the instance itself and leave out shared depend
 
 1. How does a sender find a recipient: email, phone number or account number?
 2. How does the notifications service get contact details, given that events exclude personal data?
-3. How long are idempotency keys kept?
-4. When should `entries` be partitioned, and by what?
-5. What transfer limits apply per payment and per day?
+3. When should `entries` be partitioned, and by what?
+4. What transfer limits apply per payment and per day?

@@ -1,0 +1,238 @@
+package io.github.alukedev.ledger.transfer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jayway.jsonpath.JsonPath;
+import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.SignedInUser;
+import io.github.alukedev.ledger.user.UserRepository;
+import java.io.UnsupportedEncodingException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(ContainersTestConfiguration.class)
+class PaymentTest {
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    private SignedInUser alice;
+    private SignedInUser bob;
+    private String aliceAccount;
+    private String bobAccount;
+
+    @BeforeEach
+    void openAccounts() {
+        alice = SignedInUser.create(mvc, users, passwordEncoder);
+        bob = SignedInUser.create(mvc, users, passwordEncoder);
+        aliceAccount = open(alice);
+        bobAccount = open(bob);
+        deposit(alice, aliceAccount, 10_000);
+    }
+
+    @Test
+    void movesMoneyBetweenUsers() {
+        MvcTestResult response = pay(alice, newKey(), aliceAccount, bobAccount, 5_000);
+
+        assertThat(response).hasStatus(201).bodyJson().isLenientlyEqualTo("""
+                {"fromAccountId": "%s", "toAccountId": "%s", "amount": 5000, "currency": "GBP"}
+                """.formatted(aliceAccount, bobAccount));
+        assertThat(balance(alice, aliceAccount)).isEqualTo(5_000);
+        assertThat(balance(bob, bobAccount)).isEqualTo(5_000);
+        assertThat(bob.get("/accounts/" + bobAccount + "/entries")).bodyJson()
+                .isLenientlyEqualTo("{\"entries\": [{\"type\": \"payment\", \"amount\": 5000}]}");
+    }
+
+    @Test
+    void retryReturnsOriginalResponseWithoutPayingAgain() throws Exception {
+        String key = newKey();
+        MvcTestResult first = pay(alice, key, aliceAccount, bobAccount, 1_000);
+        MvcTestResult retry = pay(alice, key, aliceAccount, bobAccount, 1_000);
+
+        assertThat(retry).hasStatus(201);
+        assertThat(retry.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
+        assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+    }
+
+    @Test
+    void simultaneousRetriesPayOnce() throws Exception {
+        String key = newKey();
+
+        List<MvcTestResult> responses = simultaneously(10, i -> pay(alice, key, aliceAccount, bobAccount, 1_000));
+
+        assertThat(responses).allSatisfy(response -> assertThat(response).hasStatus(201));
+        assertThat(responses.stream().map(response -> read(response, "$.id")).distinct()).hasSize(1);
+        assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+    }
+
+    @Test
+    void declinedPaymentIsRememberedForItsKey() {
+        String key = newKey();
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 20_000))
+                .hasStatus(422)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson().extractingPath("$.code").isEqualTo("insufficient_funds");
+        deposit(alice, aliceAccount, 10_000);
+
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 20_000)).hasStatus(422);
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 20_000)).hasStatus(201);
+    }
+
+    @Test
+    void keyCannotBeReusedForDifferentPayment() {
+        String key = newKey();
+        pay(alice, key, aliceAccount, bobAccount, 1_000);
+
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 2_000))
+                .hasStatus(422)
+                .bodyJson().extractingPath("$.code").isEqualTo("idempotency_key_reused");
+        assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+    }
+
+    @Test
+    void keysBelongToEachUser() {
+        String key = newKey();
+        deposit(bob, bobAccount, 1_000);
+
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 1_000)).hasStatus(201);
+        assertThat(pay(bob, key, bobAccount, aliceAccount, 500)).hasStatus(201);
+    }
+
+    @Test
+    void rejectedRequestDoesNotUseUpKey() {
+        String key = newKey();
+
+        assertThat(pay(alice, key, aliceAccount, UUID.randomUUID().toString(), 1_000)).hasStatus(404);
+
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 1_000)).hasStatus(201);
+    }
+
+    @Test
+    void cannotSendFromSomeoneElsesAccount() {
+        assertThat(pay(bob, newKey(), aliceAccount, bobAccount, 1_000)).hasStatus(404);
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+    }
+
+    @Test
+    void cannotSendToSystemAccount() {
+        String funding = jdbc.sql("SELECT id FROM accounts WHERE type = 'test_funding'").query(String.class).single();
+
+        assertThat(pay(alice, newKey(), aliceAccount, funding, 1_000)).hasStatus(404);
+    }
+
+    @Test
+    void rejectsInvalidRequests() {
+        assertThat(pay(alice, newKey(), aliceAccount, aliceAccount, 1_000))
+                .hasStatus(400).bodyJson().extractingPath("$.code").isEqualTo("same_account");
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 0)).hasStatus(400);
+        assertThat(alice.post("/transfers", body(aliceAccount, bobAccount, 1_000))).hasStatus(400);
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+    }
+
+    @Test
+    void simultaneousPaymentsCannotOverspend() {
+        SignedInUser carol = SignedInUser.create(mvc, users, passwordEncoder);
+        String carolAccount = open(carol);
+
+        List<MvcTestResult> responses = simultaneously(2, i ->
+                pay(alice, newKey(), aliceAccount, i == 0 ? bobAccount : carolAccount, 10_000));
+
+        assertThat(responses.stream().map(response -> response.getResponse().getStatus()))
+                .containsExactlyInAnyOrder(201, 422);
+        assertThat(balance(alice, aliceAccount)).isZero();
+        assertThat(balance(bob, bobAccount) + balance(carol, carolAccount)).isEqualTo(10_000);
+    }
+
+    @Test
+    void opposingPaymentsDoNotDeadlock() {
+        deposit(bob, bobAccount, 10_000);
+
+        List<MvcTestResult> responses = simultaneously(40, i -> i % 2 == 0
+                ? pay(alice, newKey(), aliceAccount, bobAccount, 100)
+                : pay(bob, newKey(), bobAccount, aliceAccount, 100));
+
+        assertThat(responses).allSatisfy(response -> assertThat(response).hasStatus(201));
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+        assertThat(balance(bob, bobAccount)).isEqualTo(10_000);
+    }
+
+    private interface Request {
+        MvcTestResult send(int index);
+    }
+
+    private static List<MvcTestResult> simultaneously(int count, Request request) {
+        List<Callable<MvcTestResult>> calls = IntStream.range(0, count)
+                .<Callable<MvcTestResult>>mapToObj(i -> () -> request.send(i))
+                .toList();
+        List<MvcTestResult> results = new ArrayList<>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var future : executor.invokeAll(calls)) {
+                results.add(future.resultNow());
+            }
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        return results;
+    }
+
+    private static MvcTestResult pay(SignedInUser user, String key, String from, String to, long amount) {
+        return user.post("/transfers", body(from, to, amount), "Idempotency-Key", key);
+    }
+
+    private static String body(String from, String to, long amount) {
+        return """
+                {"fromAccountId": "%s", "toAccountId": "%s", "amount": %d, "currency": "GBP"}
+                """.formatted(from, to, amount);
+    }
+
+    private static String newKey() {
+        return UUID.randomUUID().toString();
+    }
+
+    private static String open(SignedInUser user) {
+        return read(user.post("/accounts", "{\"type\": \"current\"}"), "$.id");
+    }
+
+    private static void deposit(SignedInUser user, String account, long amount) {
+        assertThat(user.post("/accounts/" + account + "/test-deposits", "{\"amount\": %d}".formatted(amount)))
+                .hasStatusOk();
+    }
+
+    private static long balance(SignedInUser user, String account) {
+        return ((Number) read(user.get("/accounts/" + account), "$.balance")).longValue();
+    }
+
+    private static <T> T read(MvcTestResult response, String path) {
+        try {
+            return JsonPath.read(response.getResponse().getContentAsString(), path);
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

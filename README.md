@@ -4,7 +4,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. Users can register, log in, open accounts and add test money. Payments between users are next.
+**Status:** early development. Users can register, log in, open accounts, add test money and pay each other.
 
 ## Design goals
 
