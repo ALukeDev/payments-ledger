@@ -104,7 +104,16 @@
             "uid": "prometheus"
           },
           "expr": "sum by (outcome) (increase(ledger_registration_completions_total[5m]))",
-          "legendFormat": "{{outcome}}"
+          "legendFormat": "completion {{outcome}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (outcome) (increase(ledger_registration_requests_total[5m]))",
+          "legendFormat": "request {{outcome}}"
         }
       ]
     },

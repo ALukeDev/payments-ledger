@@ -16,6 +16,10 @@ class RegistrationMetrics {
         registry.counter("ledger.registration.completions", "outcome", outcome).increment();
     }
 
+    void request(String outcome) {
+        registry.counter("ledger.registration.requests", "outcome", outcome).increment();
+    }
+
     void email(String type, String outcome) {
         registry.counter("ledger.registration.emails", "type", type, "outcome", outcome).increment();
     }

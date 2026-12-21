@@ -2,7 +2,9 @@ package io.github.alukedev.ledger.login;
 
 import io.github.alukedev.ledger.password.BreachedPasswordException;
 import io.github.alukedev.ledger.password.PasswordPolicy;
+import io.github.alukedev.ledger.security.RateLimiter;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.security.TooManyAttemptsException;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.UserRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -23,7 +25,8 @@ class PasswordResetService {
     private final SessionRepository sessions;
     private final TrustedDeviceRepository devices;
     private final SecurityEventRepository events;
-    private final LoginAttemptLimiter limiter;
+    private final LoginAttemptLimiter loginLimiter;
+    private final RateLimiter requestLimiter;
     private final PasswordResetMailer mailer;
     private final PasswordPolicy passwords;
     private final TransactionOperations transactions;
@@ -36,7 +39,8 @@ class PasswordResetService {
             SessionRepository sessions,
             TrustedDeviceRepository devices,
             SecurityEventRepository events,
-            LoginAttemptLimiter limiter,
+            LoginAttemptLimiter loginLimiter,
+            RateLimiter requestLimiter,
             PasswordResetMailer mailer,
             PasswordPolicy passwords,
             TransactionOperations transactions,
@@ -47,7 +51,8 @@ class PasswordResetService {
         this.sessions = sessions;
         this.devices = devices;
         this.events = events;
-        this.limiter = limiter;
+        this.loginLimiter = loginLimiter;
+        this.requestLimiter = requestLimiter;
         this.mailer = mailer;
         this.passwords = passwords;
         this.transactions = transactions;
@@ -55,7 +60,15 @@ class PasswordResetService {
         this.meters = meters;
     }
 
-    void start(String requestedEmail) {
+    void start(String requestedEmail, String ipAddress) {
+        try {
+            requestLimiter.check("reset-ip:" + ipAddress, properties.requestsPerIpAddress(),
+                    properties.requestWindow(), Instant.now());
+        } catch (TooManyAttemptsException e) {
+            count("too_many_attempts");
+            throw e;
+        }
+        count("requested");
         String email = EmailAddress.normalise(requestedEmail);
         SecretToken token = SecretToken.generate();
         boolean saved = links.saveUnlessRecentlySent(
@@ -93,7 +106,7 @@ class PasswordResetService {
                     .orElseThrow(InvalidPasswordResetLinkException::new);
             sessions.deleteAll(userId);
             devices.deleteAll(userId);
-            limiter.clearAccount(email);
+            loginLimiter.clearAccount(email);
             events.record(userId, SecurityEventType.PASSWORD_RESET, client, now);
             return new ResetUser(userId, email);
         });

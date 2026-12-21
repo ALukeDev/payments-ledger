@@ -36,9 +36,13 @@ ledger:
   registration:
     link-lifetime: 1h
     resend-cooldown: 1m
+    requests-per-ip-address: 10
+    request-window: 1h
   password-reset:
     link-lifetime: 15m
     resend-cooldown: 1m
+    requests-per-ip-address: 10
+    request-window: 1h
 
 management:
   endpoint:

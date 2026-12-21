@@ -2,6 +2,7 @@ package io.github.alukedev.ledger.login;
 
 import io.github.alukedev.ledger.security.CurrentSession;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.security.TooManyAttemptsException;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.StoredPassword;
 import io.github.alukedev.ledger.user.UserRepository;

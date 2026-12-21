@@ -1,6 +1,7 @@
 package io.github.alukedev.ledger.registration;
 
 import io.github.alukedev.ledger.security.SecretToken;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -22,8 +23,8 @@ class RegistrationController {
 
     @PostMapping("/registrations")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    void start(@Valid @RequestBody StartRegistrationRequest request) {
-        registrations.start(request.email());
+    void start(@Valid @RequestBody StartRegistrationRequest body, HttpServletRequest request) {
+        registrations.start(body.email(), request.getRemoteAddr());
     }
 
     @PostMapping("/registrations/complete")

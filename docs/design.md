@@ -109,7 +109,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
-| `login_attempts` | subject_hash, attempts, window_ends | Counts attempts per account, IP address and trusted device. All are stored as hashes |
+| `login_attempts` | subject_hash, attempts, window_ends | Counts login attempts per account, IP address and trusted device, and email requests per IP address. All are stored as hashes |
 | `trusted_devices` | token_hash, user_id, created_at, last_used_at, expires_at | One row per browser that has logged in. Only a hash of the token is stored |
 | `password_reset_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
@@ -260,6 +260,7 @@ The ledger writes each event to the outbox in the same transaction as the transf
 - **The password is set last**, so nobody can set a password on an account for an address they do not control.
 - **Links** expire after an hour and work once. Using the link and creating the user happen in one transaction, so a repeated request cannot create a second user. The token is in the URL fragment, which browsers do not send to servers.
 - **Repeat requests** within a minute send nothing. After that, a new link replaces the old one.
+- **Each IP address** can make 10 requests an hour. Further requests get `429` with `Retry-After`, so a script cannot make us email thousands of addresses. The check comes before any other work and counts new and registered addresses alike, so it reveals nothing about who has an account.
 - **Lost emails** are not recovered. The user can request another link, so an outbox is not needed here.
 
 ### Login
@@ -296,6 +297,7 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 
 - **Links** expire after 15 minutes and work once. A reset link is as good as the password, so it lives much shorter than a sign-up link. Requesting a new link cancels the old one, with the same one-minute cooldown as registration.
 - **The response and the work are the same** for registered and unknown addresses. A link row is stored for every request, and the email is sent in the background.
+- **Each IP address** can make 10 reset requests an hour, counted separately from sign-up requests and in the same way for registered and unknown addresses.
 - **A successful reset** ends every session, revokes every trusted device, clears the account's login attempts, records a `PASSWORD_RESET` security event and emails a notice that the password was changed. All of this except the email happens in one transaction.
 - **No automatic login.** Signing in straight from the link would let anyone who can read the user's email skip two-factor login once it exists. Sending the user through the login page also keeps every sign-in on one path.
 - **The token is in the request body**, not the URL path, so it does not appear in access logs.
@@ -318,6 +320,7 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 | Stolen session | Short inactivity limit and log out everywhere |
 | Stolen device | Per-device attempt limit, and log out everywhere or password reset revokes trust |
 | Stolen reset link | 15-minute lifetime, single use, and an email when the password changes |
+| Flooding inboxes with sign-up or reset emails | One-minute cooldown per address and 10 requests per IP address an hour on each endpoint |
 | Locking someone out on purpose | Trusted devices skip the account limit |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
