@@ -1,8 +1,9 @@
 package io.github.alukedev.ledger.account;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -117,9 +118,5 @@ class AccountRepository {
                 .param("limit", limit)
                 .query(ENTRY)
                 .list();
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return instant.atOffset(ZoneOffset.UTC);
     }
 }

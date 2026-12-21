@@ -4,7 +4,6 @@ import io.github.alukedev.ledger.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -27,19 +26,9 @@ public final class SignedInUser {
     public static SignedInUser create(MockMvcTester mvc, UserRepository users, PasswordEncoder passwordEncoder) {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         users.createUnlessRegistered(email, "Test user", passwordEncoder.encode(PASSWORD), Instant.now());
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        String ipAddress = "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
-        MvcTestResult login = mvc.post().uri("/sessions")
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    return request;
-                })
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, PASSWORD))
-                .exchange();
-        Cookie session = login.getResponse().getCookie("__Host-session");
-        Cookie csrf = mvc.get().uri("/users/me").cookie(session).exchange().getResponse().getCookie("XSRF-TOKEN");
-        return new SignedInUser(mvc, session, csrf);
+        LoginClient client = new LoginClient(mvc);
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
+        return new SignedInUser(mvc, session, client.csrf(session));
     }
 
     public MvcTestResult get(String path) {

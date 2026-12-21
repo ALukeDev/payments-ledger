@@ -53,11 +53,15 @@ class StartRegistrationTest {
 
     @Test
     void emailsLinkAndStoresOnlyItsHash() {
+        double sent = emails("sign_up_link");
+
         assertThat(register(email)).hasStatus(202).body().isEmpty();
 
         awaitEmails(1);
         String token = tokenIn(mailbox.messagesTo(email).getFirst());
         assertThat(storedHash()).isEqualTo(new SecretToken(token).hash());
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(emails("sign_up_link")).isGreaterThanOrEqualTo(sent + 1));
     }
 
     @Test
@@ -176,6 +180,10 @@ class StartRegistrationTest {
 
     private double requests(String outcome) {
         return meters.counter("ledger.registration.requests", "outcome", outcome).count();
+    }
+
+    private double emails(String type) {
+        return meters.counter("ledger.emails", "type", type, "outcome", "sent").count();
     }
 
     private static String randomIpAddress() {

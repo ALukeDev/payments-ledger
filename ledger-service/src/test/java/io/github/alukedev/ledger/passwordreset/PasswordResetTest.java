@@ -1,12 +1,13 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
-import static io.github.alukedev.ledger.login.LoginClient.device;
-import static io.github.alukedev.ledger.login.LoginClient.session;
+import static io.github.alukedev.ledger.LoginClient.device;
+import static io.github.alukedev.ledger.LoginClient.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.BreachedPasswordServer;
 import io.github.alukedev.ledger.IntegrationTest;
+import io.github.alukedev.ledger.LoginClient;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
@@ -51,7 +52,7 @@ class PasswordResetTest {
     private PasswordResetLinkRepository links;
 
     @Autowired
-    private ExpiredLoginDataCleanup cleanup;
+    private ExpiredPasswordResetLinkCleanup cleanup;
 
     @Autowired
     private MeterRegistry meters;
@@ -71,6 +72,7 @@ class PasswordResetTest {
     @Test
     void registeredAddressIsEmailedLinkAndUnknownAddressIsNot() {
         String unknown = "nobody-" + email;
+        double sent = emails("reset_link");
 
         assertThat(request(email.toUpperCase())).hasStatus(202).body().isEmpty();
         assertThat(request(unknown)).hasStatus(202).body().isEmpty();
@@ -79,6 +81,8 @@ class PasswordResetTest {
                 .untilAsserted(() -> assertThat(mailbox.messagesTo(email)).singleElement().asString()
                         .contains("https://app.ledger.test/password-reset/complete#token=", "15 minutes"));
         assertThat(mailbox.messagesTo(unknown)).isEmpty();
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(emails("reset_link")).isGreaterThanOrEqualTo(sent + 1));
     }
 
     @Test
@@ -215,5 +219,9 @@ class PasswordResetTest {
 
     private double resets(String outcome) {
         return meters.counter("ledger.password-resets", "outcome", outcome).count();
+    }
+
+    private double emails(String type) {
+        return meters.counter("ledger.emails", "type", type, "outcome", "sent").count();
     }
 }

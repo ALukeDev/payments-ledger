@@ -119,7 +119,7 @@
     },
     {
       "id": 4,
-      "title": "Registration emails, last 5 minutes",
+      "title": "Emails by type and outcome, last 5 minutes",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -145,7 +145,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (type, outcome) (increase(ledger_registration_emails_total[5m]))",
+          "expr": "sum by (type, outcome) (increase(ledger_emails_total[5m]))",
           "legendFormat": "{{type}} {{outcome}}"
         }
       ]

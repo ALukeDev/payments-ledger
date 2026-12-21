@@ -8,9 +8,10 @@ spring:
     port: 1025
 
 ledger:
+  mail:
+    from: no-reply@ledger.test
   registration:
     completion-page: http://localhost:5173/register/complete
-    mail-from: no-reply@ledger.test
   password-reset:
     page: http://localhost:5173/password-reset/complete
   test-deposits:

@@ -1,9 +1,16 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
+import io.github.alukedev.ledger.email.Email;
+import io.github.alukedev.ledger.email.Mailer;
+import io.github.alukedev.ledger.login.LoginAttemptLimiter;
+import io.github.alukedev.ledger.login.SignOut;
 import io.github.alukedev.ledger.password.BreachedPasswordException;
 import io.github.alukedev.ledger.password.PasswordPolicy;
+import io.github.alukedev.ledger.security.ClientDetails;
 import io.github.alukedev.ledger.security.RateLimiter;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.security.SecurityEventRepository;
+import io.github.alukedev.ledger.security.SecurityEventType;
 import io.github.alukedev.ledger.security.TooManyAttemptsException;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.UserRepository;
@@ -22,12 +29,11 @@ class PasswordResetService {
 
     private final PasswordResetLinkRepository links;
     private final UserRepository users;
-    private final SessionRepository sessions;
-    private final TrustedDeviceRepository devices;
+    private final SignOut signOut;
     private final SecurityEventRepository events;
     private final LoginAttemptLimiter loginLimiter;
     private final RateLimiter requestLimiter;
-    private final PasswordResetMailer mailer;
+    private final Mailer mailer;
     private final PasswordPolicy passwords;
     private final TransactionOperations transactions;
     private final PasswordResetProperties properties;
@@ -36,20 +42,18 @@ class PasswordResetService {
     PasswordResetService(
             PasswordResetLinkRepository links,
             UserRepository users,
-            SessionRepository sessions,
-            TrustedDeviceRepository devices,
+            SignOut signOut,
             SecurityEventRepository events,
             LoginAttemptLimiter loginLimiter,
             RateLimiter requestLimiter,
-            PasswordResetMailer mailer,
+            Mailer mailer,
             PasswordPolicy passwords,
             TransactionOperations transactions,
             PasswordResetProperties properties,
             MeterRegistry meters) {
         this.links = links;
         this.users = users;
-        this.sessions = sessions;
-        this.devices = devices;
+        this.signOut = signOut;
         this.events = events;
         this.loginLimiter = loginLimiter;
         this.requestLimiter = requestLimiter;
@@ -74,7 +78,7 @@ class PasswordResetService {
         boolean saved = links.saveUnlessRecentlySent(
                 email, token, Instant.now(), properties.linkLifetime(), properties.resendCooldown());
         if (saved && users.existsByEmail(email)) {
-            mailer.sendLink(email, token);
+            mailer.send(new Email.PasswordResetLink(email, properties.page(), token, properties.linkLifetime()));
         }
     }
 
@@ -83,7 +87,7 @@ class PasswordResetService {
             ResetUser reset = reset(token, password, client);
             count("completed");
             log.atInfo().addKeyValue("user_id", reset.userId()).log("Password reset");
-            mailer.sendPasswordChanged(reset.email());
+            mailer.send(new Email.PasswordChanged(reset.email()));
         } catch (InvalidPasswordResetLinkException e) {
             count("link_invalid");
             throw e;
@@ -104,8 +108,7 @@ class PasswordResetService {
             String email = links.consume(token, now).orElseThrow(InvalidPasswordResetLinkException::new);
             UUID userId = users.changePassword(email, passwordHash)
                     .orElseThrow(InvalidPasswordResetLinkException::new);
-            sessions.deleteAll(userId);
-            devices.deleteAll(userId);
+            signOut.everywhere(userId);
             loginLimiter.clearAccount(email);
             events.record(userId, SecurityEventType.PASSWORD_RESET, client, now);
             return new ResetUser(userId, email);

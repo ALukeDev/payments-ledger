@@ -94,6 +94,31 @@ flowchart LR
 
 **Notifications service.** Has its own database and no direct access to the ledger's. It can be slow or unavailable without affecting payments.
 
+### Modules in the ledger service
+
+Each package owns its tables and keeps its classes package-private. Another package gets only the few public methods it needs.
+
+| Package | Owns |
+|---|---|
+| `account` | Accounts, balances, the `Ledger` component and reconciliation |
+| `transfer` | Payment requests and idempotency keys |
+| `user` | Users and stored passwords |
+| `registration` | Sign-up links and creating users |
+| `login` | Sessions, trusted devices, login limits and `SignOut` |
+| `passwordreset` | Reset links and changing a forgotten password |
+| `email` | The emails the service sends, and sending them |
+| `security` | Shared pieces: secret tokens, link storage, rate limits and the security event log |
+| `password` | Password rules, hashing and the breach check |
+| `database` | Helpers shared by repositories, such as storing times in UTC |
+| `web` | Request filters, such as the reply when the database is down |
+| `observability` | Log export |
+
+Trusted devices stay in `login`: only login reads them, and only `SignOut` deletes them. A package of their own would make their repository public for no gain.
+
+`SignOut.everywhere` is the only way to end all of a user's sessions and remove their trusted devices. Log out everywhere and password reset both call it, so a future flow such as resetting two-factor login cannot forget the devices.
+
+Every email the service sends is one case of a sealed `Email` type. Each case writes its own subject and body, and one `Mailer` sends them all and counts each by type. Adding a case without a metric name fails to compile.
+
 ## 5. Data model
 
 Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each table or column is added with the first feature that uses it.
@@ -271,7 +296,7 @@ Login flows are written in this project. Password hashing uses Spring Security a
 - **Breached passwords** are rejected using Have I Been Pwned, which receives only the first five characters of the password's SHA-1 hash. If it is unavailable, registration continues without the check and the failure is logged.
 - **Password storage** uses Argon2id with a random salt for each user.
 - **Sessions** are stored in Postgres and checked on every request, so logging out takes effect on the next request. Only a hash of the random session token is stored.
-- **Log out everywhere** deletes all of the user's sessions.
+- **Log out everywhere** deletes all of the user's sessions and trusted devices.
 - **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
 - **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
 - **Login attempts** are limited to 10 per account and 100 per IP address every 15 minutes. A successful login resets the account's count. The same limits apply to unknown emails.
@@ -371,7 +396,8 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Signal | Why it matters |
 |---|---|
 | Transfer rate, errors and latency | Health of the main user journey |
-| Registration outcomes and email failures | Shows people unable to sign up |
+| Registration outcomes | Shows people unable to sign up |
+| Emails sent and failed, by type | Shows sign-up and reset links not reaching people |
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |

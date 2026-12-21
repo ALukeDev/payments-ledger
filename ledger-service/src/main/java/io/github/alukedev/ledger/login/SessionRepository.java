@@ -1,9 +1,9 @@
 package io.github.alukedev.ledger.login;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import io.github.alukedev.ledger.security.SecretToken;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -67,10 +67,6 @@ class SessionRepository {
                 .param("now", utc(now))
                 .param("tokenHash", token.hash())
                 .update();
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return instant.atOffset(ZoneOffset.UTC);
     }
 
     record ActiveSession(UUID userId, Instant lastActiveAt) {

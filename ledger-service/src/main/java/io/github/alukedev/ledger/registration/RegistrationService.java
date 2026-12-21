@@ -1,5 +1,7 @@
 package io.github.alukedev.ledger.registration;
 
+import io.github.alukedev.ledger.email.Email;
+import io.github.alukedev.ledger.email.Mailer;
 import io.github.alukedev.ledger.password.BreachedPasswordException;
 import io.github.alukedev.ledger.password.PasswordPolicy;
 import io.github.alukedev.ledger.security.RateLimiter;
@@ -21,7 +23,7 @@ class RegistrationService {
 
     private final RegistrationLinkRepository links;
     private final UserRepository users;
-    private final RegistrationMailer mailer;
+    private final Mailer mailer;
     private final PasswordPolicy passwords;
     private final RateLimiter limiter;
     private final TransactionOperations transactions;
@@ -31,7 +33,7 @@ class RegistrationService {
     RegistrationService(
             RegistrationLinkRepository links,
             UserRepository users,
-            RegistrationMailer mailer,
+            Mailer mailer,
             PasswordPolicy passwords,
             RateLimiter limiter,
             TransactionOperations transactions,
@@ -64,9 +66,9 @@ class RegistrationService {
             return;
         }
         if (users.existsByEmail(email)) {
-            mailer.sendAlreadyRegistered(email);
+            mailer.send(new Email.AlreadyRegistered(email));
         } else {
-            mailer.sendLink(email, token);
+            mailer.send(new Email.SignUpLink(email, properties.completionPage(), token, properties.linkLifetime()));
         }
     }
 

@@ -1,9 +1,9 @@
 package io.github.alukedev.ledger.login;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import io.github.alukedev.ledger.security.SecretToken;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -63,9 +63,5 @@ class TrustedDeviceRepository {
                 .param("now", utc(now))
                 .param("idleSince", utc(now.minus(properties.deviceIdleTimeout())))
                 .update();
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return instant.atOffset(ZoneOffset.UTC);
     }
 }
