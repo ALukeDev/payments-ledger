@@ -309,6 +309,21 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 - Another user's account returns `404`, so callers cannot discover which accounts exist.
 - The audit view requires the administrator role, and each use is logged.
 
+### Behind a load balancer
+
+The service runs behind a load balancer that ends TLS. Without care, every request would appear to come from the load balancer, so all users would share one IP address limit and every security event would record the same address.
+
+- **Client addresses** come from the `X-Forwarded-For` header, but only when the request arrives from a trusted proxy. Clients can write anything in that header, so it is ignored from any other source.
+- **The address used** is the right-most one in the header that is not a trusted proxy. Entries further left were written by the client and may be forged.
+- **Trusted proxies** are listed per environment in `server.tomcat.remoteip.internal-proxies`. The default trusts none, so a missing setting fails safe: limits apply to the load balancer's address instead of to forged ones.
+- **The service is reachable only through the load balancer**, so a client cannot connect directly from inside the trusted range.
+
+Rate limits sit in two layers:
+
+- **At the edge**, coarse per-IP address limits turn away floods before they cost any database work.
+- **In the service**, limits that need knowledge only the service has: the normalised email address, trusted devices, and clearing the count after a successful login. A botnet guessing one password from thousands of addresses passes every per-IP address limit, so only the account limit stops it.
+- The service's own per-IP address limits stay as a safety net if the edge is misconfigured or bypassed, set looser than the edge's.
+
 ### Main threats
 
 | Threat | Control |
@@ -322,6 +337,7 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 | Stolen reset link | 15-minute lifetime, single use, and an email when the password changes |
 | Flooding inboxes with sign-up or reset emails | One-minute cooldown per address and 10 requests per IP address an hour on each endpoint |
 | Locking someone out on purpose | Trusted devices skip the account limit |
+| Forged client address to dodge IP address limits | `X-Forwarded-For` is only read from trusted proxies |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
 

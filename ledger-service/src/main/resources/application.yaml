@@ -44,6 +44,12 @@ ledger:
     requests-per-ip-address: 10
     request-window: 1h
 
+server:
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ""
+
 management:
   endpoint:
     health:
