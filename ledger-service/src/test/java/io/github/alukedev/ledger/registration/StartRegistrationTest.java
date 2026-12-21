@@ -6,11 +6,15 @@ import static org.awaitility.Awaitility.await;
 import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Instant;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -38,7 +42,14 @@ class StartRegistrationTest {
     @Autowired
     private Mailbox mailbox;
 
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private MeterRegistry meters;
+
     private final String email = "alice-" + UUID.randomUUID() + "@example.com";
+    private final String ipAddress = randomIpAddress();
 
     @Test
     void emailsLinkAndStoresOnlyItsHash() {
@@ -97,9 +108,49 @@ class StartRegistrationTest {
         assertThat(register(invalid)).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
+    @Test
+    void ipAddressLimitCountsNewAndRegisteredAddressesAlike() {
+        double rejected = requests("too_many_attempts");
+        IntStream.range(0, 5).forEach(i -> {
+            String registered = "registered-" + UUID.randomUUID() + "@example.com";
+            users.createUnlessRegistered(registered, "Registered", "unused", Instant.now());
+            assertThat(register(registered)).hasStatus(202);
+            assertThat(register("new-" + UUID.randomUUID() + "@example.com")).hasStatus(202);
+        });
+
+        assertThat(register(email))
+                .hasStatus(429)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson().extractingPath("$.code").isEqualTo("too_many_attempts");
+        assertThat(register(email).getResponse().getHeader("Retry-After")).isNotBlank();
+        assertThat(requests("too_many_attempts")).isEqualTo(rejected + 2);
+        assertEmailsStayAt(0);
+        assertThat(register(email, randomIpAddress())).hasStatus(202);
+    }
+
+    @Test
+    void ipAddressLimitResetsAfterWindow() {
+        IntStream.range(0, 10).forEach(i -> register("other-" + UUID.randomUUID() + "@example.com"));
+        assertThat(register(email)).hasStatus(429);
+
+        jdbc.sql("UPDATE login_attempts SET window_ends = now() - interval '1 second' WHERE subject_hash = :subject")
+                .param("subject", new SecretToken("registration-ip:" + ipAddress).hash())
+                .update();
+
+        assertThat(register(email)).hasStatus(202);
+    }
+
     private MvcTestResult register(String address) {
+        return register(address, ipAddress);
+    }
+
+    private MvcTestResult register(String address, String from) {
         return mvc.post()
                 .uri("/registrations")
+                .with(request -> {
+                    request.setRemoteAddr(from);
+                    return request;
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\": \"%s\"}".formatted(address))
                 .exchange();
@@ -121,6 +172,15 @@ class StartRegistrationTest {
         await().during(Duration.ofSeconds(1))
                 .atMost(Duration.ofSeconds(5))
                 .untilAsserted(() -> assertThat(mailbox.messagesTo(email)).hasSize(count));
+    }
+
+    private double requests(String outcome) {
+        return meters.counter("ledger.registration.requests", "outcome", outcome).count();
+    }
+
+    private static String randomIpAddress() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
     }
 
     private static String tokenIn(String message) {

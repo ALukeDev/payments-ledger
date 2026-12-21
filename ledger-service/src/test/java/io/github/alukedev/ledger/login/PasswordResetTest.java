@@ -82,6 +82,22 @@ class PasswordResetTest {
     }
 
     @Test
+    void ipAddressLimitCountsRegisteredAndUnknownAddressesAlike() {
+        String ipAddress = LoginClient.randomIpAddress();
+        double rejected = resets("too_many_attempts");
+        IntStream.range(0, 5).forEach(i -> {
+            assertThat(request(email, ipAddress)).hasStatus(202);
+            assertThat(request(i + "-nobody-" + email, ipAddress)).hasStatus(202);
+        });
+
+        assertThat(request(email, ipAddress))
+                .hasStatus(429)
+                .bodyJson().extractingPath("$.code").isEqualTo("too_many_attempts");
+        assertThat(resets("too_many_attempts")).isEqualTo(rejected + 1);
+        assertThat(request(email, LoginClient.randomIpAddress())).hasStatus(202);
+    }
+
+    @Test
     void resetChangesPasswordAndEndsEverySessionAndDevice() {
         MvcTestResult login = client.logIn(email, OLD_PASSWORD);
         Cookie oldSession = session(login);
@@ -159,7 +175,15 @@ class PasswordResetTest {
     }
 
     private MvcTestResult request(String address) {
+        return request(address, LoginClient.randomIpAddress());
+    }
+
+    private MvcTestResult request(String address, String ipAddress) {
         return mvc.post().uri("/password-resets")
+                .with(request -> {
+                    request.setRemoteAddr(ipAddress);
+                    return request;
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\": \"%s\"}".formatted(address))
                 .exchange();
