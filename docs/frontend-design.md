@@ -170,14 +170,15 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 
 ## 5. API contract
 
-One OpenAPI file describes every endpoint. It starts by recording the endpoints that already exist. From then on, changes are agreed in the file before the code is written.
+One OpenAPI file, [`api/openapi.yaml`](../api/openapi.yaml), describes every endpoint. It starts by recording the endpoints that already exist. From then on, changes are agreed in the file before the code is written. Paths in the file sit under `/api`. Until the service adds that prefix, the development server removes it when forwarding requests.
 
 | Check | Catches |
 |---|---|
 | TypeScript types generated from the contract | Front-end code using a field that was renamed or removed |
 | Mocks typed from the contract | Mocks that no longer match the service |
-| Backend tests compare real responses with the contract | Java changes that were not agreed |
 | CI compares the contract with the previous version | Breaking changes |
+
+Backend tests that compare real responses with the contract were considered and left out. With one developer changing both sides in the same pull request, an unagreed Java change is unlikely, and review catches it. They are worth adding if a second team or client starts depending on the API.
 
 Tabs opened before a release keep running the old front end. Breaking changes are therefore made in three steps: add the new field, move every user of the old one, then remove it.
 

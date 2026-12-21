@@ -1,0 +1,580 @@
+openapi: 3.1.1
+info:
+  title: Ledger service
+  version: 0.1.0
+  description: |
+    Money is in whole minor units (pence) with an ISO 4217 currency code.
+    Errors are RFC 9457 problem details. Clients branch on `code`, never on `detail`.
+
+    Requests that change state, other than the public ones, need the `X-XSRF-TOKEN` header
+    set to the value of the `XSRF-TOKEN` cookie.
+servers:
+  - url: /api
+security:
+  - session: []
+    csrf: []
+
+paths:
+  /registrations:
+    post:
+      operationId: startRegistration
+      summary: Email a sign-up link
+      description: The reply is the same whether or not the address already has an account.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        "202":
+          description: A link is sent if the address can register
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+
+  /registrations/complete:
+    post:
+      operationId: completeRegistration
+      summary: Create the account from a sign-up link
+      description: The link works once. It does not log the user in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, name, password]
+              properties:
+                token:
+                  type: string
+                  maxLength: 100
+                name:
+                  type: string
+                  maxLength: 100
+                password:
+                  type: string
+                  minLength: 15
+                  maxLength: 128
+      responses:
+        "201":
+          description: Account created
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "410":
+          description: "`registration_link_invalid`: the link was used or has expired"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "`password_breached`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /sessions:
+    post:
+      operationId: logIn
+      summary: Log in
+      description: Sets the `__Host-session` cookie, and `__Host-device` when the device becomes trusted.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        "204":
+          description: Logged in
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          description: "`login_failed`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+    delete:
+      operationId: logOutEverywhere
+      summary: End every session of the current user
+      responses:
+        "204":
+          description: Logged out everywhere
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /sessions/current:
+    delete:
+      operationId: logOut
+      summary: End this session
+      responses:
+        "204":
+          description: Logged out
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /password-resets:
+    post:
+      operationId: startPasswordReset
+      summary: Email a password reset link
+      description: The reply is the same whether or not the address has an account.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        "202":
+          description: A link is sent if the address has an account
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+
+  /password-resets/complete:
+    post:
+      operationId: completePasswordReset
+      summary: Choose a new password from a reset link
+      description: Ends every session of the user. It does not log the user in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                  maxLength: 100
+                password:
+                  type: string
+                  minLength: 15
+                  maxLength: 128
+      responses:
+        "204":
+          description: Password changed
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "410":
+          description: "`password_reset_link_invalid`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "`password_breached`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: The logged-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        "200":
+          description: The user's accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      operationId: openAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  enum: [current]
+      responses:
+        "201":
+          description: Account opened
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+
+  /accounts/{id}/entries:
+    get:
+      operationId: listEntries
+      summary: Account history, newest first
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+        - name: before
+          in: query
+          description: The `nextBefore` value of the previous page
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: One page of entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntryPage"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+
+  /accounts/{id}/test-deposits:
+    post:
+      operationId: makeTestDeposit
+      summary: Add test money
+      description: Only present when `ledger.test-deposits.enabled` is set.
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  maximum: 1000000
+      responses:
+        "200":
+          description: The account after the deposit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+
+  /transfers:
+    post:
+      operationId: sendTransfer
+      summary: Send money
+      description: |
+        A repeated request with the same key and body returns the stored reply, including a stored rejection.
+        Keys are kept for 24 hours.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromAccountId, toAccountId, amount, currency]
+              properties:
+                fromAccountId:
+                  type: string
+                  format: uuid
+                toAccountId:
+                  type: string
+                  format: uuid
+                amount:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  maximum: 100000000
+                currency:
+                  type: string
+                  enum: [GBP]
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+        "400":
+          description: "`same_account`, or an invalid request"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+        "422":
+          description: "`insufficient_funds` or `idempotency_key_reused`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+    csrf:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Invalid:
+      description: The request failed validation
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthenticated:
+      description: No valid session
+    Forbidden:
+      description: Missing or wrong CSRF token
+    AccountNotFound:
+      description: "`account_not_found`, also returned for another user's account"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyAttempts:
+      description: "`too_many_attempts`"
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Problem:
+      type: object
+      required: [status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          $ref: "#/components/schemas/ProblemCode"
+
+    ProblemCode:
+      type: string
+      enum:
+        - registration_link_invalid
+        - password_reset_link_invalid
+        - password_breached
+        - login_failed
+        - too_many_attempts
+        - account_not_found
+        - insufficient_funds
+        - idempotency_key_reused
+        - same_account
+
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+
+    Account:
+      type: object
+      required: [id, type, currency, balance]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [current]
+        currency:
+          type: string
+          enum: [GBP]
+        balance:
+          type: integer
+          format: int64
+          description: Minor units
+
+    Entry:
+      type: object
+      required: [id, transferId, type, amount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        transferId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [test_deposit, payment]
+        amount:
+          type: integer
+          format: int64
+          description: Minor units. Negative when money leaves the account
+        createdAt:
+          type: string
+          format: date-time
+
+    EntryPage:
+      type: object
+      required: [entries, nextBefore]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        nextBefore:
+          type:
+            - string
+            - "null"
+          format: uuid
+
+    Transfer:
+      type: object
+      required: [id, fromAccountId, toAccountId, amount, currency, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromAccountId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+          enum: [GBP]
+        createdAt:
+          type: string
+          format: date-time

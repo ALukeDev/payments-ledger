@@ -31,6 +31,19 @@ Emails are caught by Mailpit at http://localhost:8025. Nothing is sent to real a
 
 Logs, metrics and traces are in Grafana at http://localhost:3000, under the "Ledger overview" dashboard.
 
+The front end is in `frontend/` and needs Node 24:
+
+```sh
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173, forwarding /api to the service on port 8080
+npm run dev:mock   # the same pages answered by mocks, with no backend
+npm test           # unit tests
+npm run e2e        # browser tests in Chromium, Firefox and WebKit
+```
+
+Set `LEDGER_PORT` to point the front end at a service on another port.
+
 The tests start their own containers. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
 
 ## Roadmap
@@ -42,4 +55,4 @@ The tests start their own containers. `docker compose down` stops the local data
 - [ ] Dashboards, alerts and load tests
 - [ ] External transfers through a simulated bank
 
-The [design specification](docs/design.md) covers the data model, transfer flow, security, failure handling and rejected alternatives. The [UI concept](docs/ui-concept.md) describes the planned front end.
+The [design specification](docs/design.md) covers the data model, transfer flow, security, failure handling and rejected alternatives. The [front-end design](docs/frontend-design.md) describes the front end, and the [API contract](api/openapi.yaml) describes every endpoint.
