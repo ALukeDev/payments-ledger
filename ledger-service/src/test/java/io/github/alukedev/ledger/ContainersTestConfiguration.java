@@ -36,6 +36,16 @@ public class ContainersTestConfiguration {
     }
 
     @Bean
+    BreachedPasswordServer breachedPasswordServer() throws Exception {
+        return new BreachedPasswordServer();
+    }
+
+    @Bean
+    DynamicPropertyRegistrar breachCheckProperties(BreachedPasswordServer server) {
+        return registry -> registry.add("ledger.passwords.breach-check-url", server::url);
+    }
+
+    @Bean
     Mailbox mailbox(GenericContainer<?> mailpit) {
         return new Mailbox("http://%s:%d".formatted(mailpit.getHost(), mailpit.getMappedPort(HTTP_PORT)));
     }

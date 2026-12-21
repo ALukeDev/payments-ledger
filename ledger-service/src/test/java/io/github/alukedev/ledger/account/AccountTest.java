@@ -3,7 +3,7 @@ package io.github.alukedev.ledger.account;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import io.github.alukedev.ledger.ContainersTestConfiguration;
+import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.SignedInUser;
 import io.github.alukedev.ledger.user.UserRepository;
 import java.io.UnsupportedEncodingException;
@@ -16,16 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(ContainersTestConfiguration.class)
+@IntegrationTest
 class AccountTest {
 
     @Autowired

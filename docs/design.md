@@ -139,7 +139,17 @@ Every movement needs two sides, including money entering or leaving the system:
 - **Test funding** is the other side of test deposits.
 - **Settlement** represents money owed to or from other banks.
 
-System accounts have no cached balance. Their balance is calculated from entries, so transfers do not queue for a lock on one shared row.
+System accounts have no cached balance. Their balance is calculated from entries, so transfers do not queue for a lock on one shared row. They are read without a lock, and a test confirms that a deposit completes while another transaction holds the funding account's row.
+
+### Posting to the ledger
+
+Every kind of transfer goes through one component, `Ledger`, in the `account` package. Nothing else can write transfers, entries or balances.
+
+1. `lock(from, to)` locks the customer accounts with `SELECT ... FOR UPDATE`, lowest account ID first, and reads system accounts without a lock.
+2. The caller makes its own checks on the locked accounts, such as ownership and balance.
+3. `post(type, accounts, amount, currency)` inserts the transfer and its two entries and updates the cached balance of each customer account.
+
+Both methods require an existing transaction and fail without one, because a lock taken outside a transaction is released straight away. `post` only accepts accounts returned by `lock`, so a caller cannot post without locking first. The outbox row will be written in `post`, so every transfer type publishes its event.
 
 ## 6. Transfers
 
@@ -320,7 +330,7 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 | Notifications unavailable | Transfers continue | Consumer resumes from its last position |
 | Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
-| Postgres unavailable | Transfers stop | Return `503`, client retries with the same key |
+| Postgres unavailable | Transfers stop | Return `503` with `Retry-After: 10`, client retries with the same key |
 | Breach check unavailable | Passwords are not checked against known breaches | Continue, because the length rule still applies |
 | Other bank times out | Outcome unknown | Stay `PENDING` and check |
 
@@ -392,7 +402,7 @@ Liveness and readiness report on the instance itself and leave out shared depend
 ## 13. Testing
 
 - **Unit tests** for transfer rules and validation.
-- **Integration tests** against real Postgres and Kafka.
+- **Integration tests** against real Postgres and Kafka. They share one Spring application and one set of containers. Only the database outage test gets its own, because it stops the database.
 - **Concurrency tests** for simultaneous retries, overspending and opposing transfers.
 - **Failure tests** that stop Kafka, or stop the relay between publishing and recording.
 - **Security tests** for access to other users' accounts and use of cancelled sessions.

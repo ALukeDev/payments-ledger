@@ -15,16 +15,16 @@ class AccountService {
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
     private final AccountRepository accounts;
-    private final TransferRepository transfers;
+    private final Ledger ledger;
     private final TransactionOperations transactions;
 
-    AccountService(AccountRepository accounts, TransferRepository transfers, TransactionOperations transactions) {
+    AccountService(AccountRepository accounts, Ledger ledger, TransactionOperations transactions) {
         this.accounts = accounts;
-        this.transfers = transfers;
+        this.ledger = ledger;
         this.transactions = transactions;
     }
 
-    Account open(UUID userId, String type) {
+    Account open(UUID userId, AccountType type) {
         Account account = accounts.open(userId, type, Instant.now());
         log.atInfo().addKeyValue("user_id", userId).addKeyValue("account_id", account.id()).log("Account opened");
         return account;
@@ -44,15 +44,16 @@ class AccountService {
     }
 
     Account deposit(UUID accountId, UUID userId, long amount) {
-        Account account = transactions.execute(transaction -> {
-            Account locked = accounts.lock(accountId, userId).orElseThrow(AccountNotFoundException::new);
-            UUID transferId = transfers.record("test_deposit", accounts.systemAccount("test_funding"), accountId,
-                    amount, locked.currency(), Instant.now());
-            accounts.addToBalance(accountId, amount);
-            log.atInfo().addKeyValue("account_id", accountId).addKeyValue("transfer_id", transferId)
+        return transactions.execute(transaction -> {
+            LockedAccounts locked = ledger.lock(ledger.systemAccount(AccountType.TEST_FUNDING), accountId);
+            LockedAccount account = locked.to();
+            if (!account.isOwnedBy(userId)) {
+                throw new AccountNotFoundException();
+            }
+            PostedTransfer transfer = ledger.post(TransferType.TEST_DEPOSIT, locked, amount, account.currency());
+            log.atInfo().addKeyValue("account_id", accountId).addKeyValue("transfer_id", transfer.id())
                     .log("Test deposit");
-            return new Account(locked.id(), locked.type(), locked.currency(), locked.balance() + amount);
+            return new Account(account.id(), account.type(), account.currency(), account.balance() + amount);
         });
-        return account;
     }
 }

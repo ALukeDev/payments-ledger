@@ -12,15 +12,17 @@ import java.util.HexFormat;
 
 public class BreachedPasswordServer implements AutoCloseable {
 
+    public static final String BREACHED_PASSWORD = "password password";
+
     private static final String PATH = "/range/";
 
     private final HttpServer server;
     private final String breachedHash;
     private volatile boolean available = true;
 
-    public BreachedPasswordServer(String breachedPassword) throws IOException, GeneralSecurityException {
+    BreachedPasswordServer() throws IOException, GeneralSecurityException {
         breachedHash = HexFormat.of().withUpperCase().formatHex(
-                MessageDigest.getInstance("SHA-1").digest(breachedPassword.getBytes(StandardCharsets.UTF_8)));
+                MessageDigest.getInstance("SHA-1").digest(BREACHED_PASSWORD.getBytes(StandardCharsets.UTF_8)));
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext(PATH, this::respond);
         server.start();
