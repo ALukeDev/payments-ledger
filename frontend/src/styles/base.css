@@ -110,3 +110,21 @@ footer {
   color: var(--colour-text-muted);
   font-size: var(--font-size-small);
 }
+
+button.secondary {
+  color: var(--colour-accent);
+  background: transparent;
+  border: 2px solid var(--colour-accent);
+}
+
+header.signed-in {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+header.signed-in p {
+  margin: 0;
+}
