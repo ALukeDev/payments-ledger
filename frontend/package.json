@@ -1,0 +1,40 @@
+{
+  "name": "ledger-frontend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
+    "dev": "npm run generate && vite",
+    "dev:mock": "npm run generate && vite --mode mock",
+    "build": "npm run generate && tsc -b && vite build",
+    "typecheck": "npm run generate && tsc -b",
+    "test": "npm run generate && vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "i18next": "27.2.16",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.4",
+    "react-router": "8.5.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.3.0",
+    "msw": "3.0.13",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

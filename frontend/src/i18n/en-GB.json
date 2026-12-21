@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "Ledger",
+    "fictional": "This is a fictional bank built as a portfolio project. It holds no real money."
+  },
+  "requestLink": {
+    "title": "Create an account",
+    "intro": "Enter your email address and we'll send you a link to finish creating your account.",
+    "email": "Email address",
+    "submit": "Send link",
+    "sending": "Sending…",
+    "sentTitle": "Check your email",
+    "sent": "We've sent an email to {{email}}. Open the link in it to continue.",
+    "noReply": "We couldn't reach the bank. Check your connection and try again.",
+    "haveAccount": "Already have an account? <0>Log in</0>"
+  },
+  "completeRegistration": {
+    "title": "Finish creating your account",
+    "name": "Your name",
+    "password": "Choose a password",
+    "passwordHint": "At least 15 characters. A short phrase of several words is easy to remember.",
+    "submit": "Create account",
+    "submitting": "Creating your account…",
+    "createdTitle": "Your account is ready",
+    "created": "You can now log in.",
+    "logIn": "Log in",
+    "requestLink": "Request a new link",
+    "missingTitle": "This link is incomplete",
+    "missing": "Open the link from your email again, or request a new one.",
+    "linkInvalidTitle": "This link has expired or has been used",
+    "linkInvalid": "Request a new link, or log in if you have already created your account.",
+    "maybeCreatedTitle": "Your account may already be set up",
+    "maybeCreated": "Your last attempt may have worked. Try logging in.",
+    "noReply": "We couldn't reach the bank, so your account may not have been created. Try again.",
+    "invalid": "Check your name and password, then try again."
+  },
+  "logIn": {
+    "title": "Log in",
+    "comingSoon": "Logging in is not built yet."
+  },
+  "errors": {
+    "password_breached": "This password has appeared in a data breach. Choose a different one.",
+    "too_many_attempts": "Too many attempts. Wait a few minutes and try again.",
+    "unexpected": "Something went wrong. Try again."
+  }
+}
