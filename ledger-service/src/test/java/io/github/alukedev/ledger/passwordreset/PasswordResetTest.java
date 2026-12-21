@@ -72,6 +72,7 @@ class PasswordResetTest {
     @Test
     void registeredAddressIsEmailedLinkAndUnknownAddressIsNot() {
         String unknown = "nobody-" + email;
+        double sent = emails("reset_link");
 
         assertThat(request(email.toUpperCase())).hasStatus(202).body().isEmpty();
         assertThat(request(unknown)).hasStatus(202).body().isEmpty();
@@ -80,6 +81,8 @@ class PasswordResetTest {
                 .untilAsserted(() -> assertThat(mailbox.messagesTo(email)).singleElement().asString()
                         .contains("https://app.ledger.test/password-reset/complete#token=", "15 minutes"));
         assertThat(mailbox.messagesTo(unknown)).isEmpty();
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(emails("reset_link")).isGreaterThanOrEqualTo(sent + 1));
     }
 
     @Test
@@ -216,5 +219,9 @@ class PasswordResetTest {
 
     private double resets(String outcome) {
         return meters.counter("ledger.password-resets", "outcome", outcome).count();
+    }
+
+    private double emails(String type) {
+        return meters.counter("ledger.emails", "type", type, "outcome", "sent").count();
     }
 }

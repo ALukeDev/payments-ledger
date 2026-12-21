@@ -3,6 +3,7 @@ package io.github.alukedev.ledger.login;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.alukedev.ledger.IntegrationTest;
+import io.github.alukedev.ledger.LoginClient;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -12,15 +13,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -51,18 +49,20 @@ class LoginTest {
     private ExpiredLoginDataCleanup cleanup;
 
     private final String email = "alice-" + UUID.randomUUID() + "@example.com";
-    private final String ipAddress = randomIpAddress();
+    private final String ipAddress = LoginClient.randomIpAddress();
+    private LoginClient client;
     private UUID userId;
 
     @BeforeEach
     void createUser() {
+        client = new LoginClient(mvc, ipAddress);
         userId = users.createUnlessRegistered(email, "Alice", passwordEncoder.encode(PASSWORD), Instant.now())
                 .orElseThrow();
     }
 
     @Test
     void loginSetsProtectedCookieAndStoresOnlyItsHash() {
-        MvcTestResult response = logIn(email.toUpperCase(), PASSWORD);
+        MvcTestResult response = client.logIn(email.toUpperCase(), PASSWORD);
 
         assertThat(response).hasStatus(204);
         assertThat(response.getResponse().getHeaders("Set-Cookie"))
@@ -71,12 +71,12 @@ class LoginTest {
                 .contains("HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=43200");
         byte[] stored = jdbc.sql("SELECT token_hash FROM sessions WHERE user_id = :userId")
                 .param("userId", userId).query(byte[].class).single();
-        assertThat(stored).isEqualTo(new SecretToken(sessionCookie(response).getValue()).hash());
+        assertThat(stored).isEqualTo(new SecretToken(LoginClient.session(response).getValue()).hash());
     }
 
     @Test
     void sessionIdentifiesUser() {
-        assertThat(me(sessionCookie(logIn(email, PASSWORD))))
+        assertThat(client.me(LoginClient.session(client.logIn(email, PASSWORD))))
                 .hasStatusOk()
                 .bodyJson().extractingPath("$.email").isEqualTo(email);
     }
@@ -84,14 +84,14 @@ class LoginTest {
     @Test
     void requestsWithoutValidSessionAreRejected() {
         assertThat(mvc.get().uri("/users/me")).hasStatus(401);
-        assertThat(me(new Cookie(LoginCookie.SESSION.name(), SecretToken.generate().value()))).hasStatus(401);
+        assertThat(client.me(new Cookie(LoginCookie.SESSION.name(), SecretToken.generate().value()))).hasStatus(401);
         assertThat(mvc.get().uri("/actuator/metrics")).hasStatus(401);
     }
 
     @Test
     void wrongPasswordAndUnknownEmailLookTheSame() throws Exception {
-        MvcTestResult wrongPassword = logIn(email, WRONG_PASSWORD);
-        MvcTestResult unknownEmail = logIn("nobody-" + email, WRONG_PASSWORD);
+        MvcTestResult wrongPassword = client.logIn(email, WRONG_PASSWORD);
+        MvcTestResult unknownEmail = client.logIn("nobody-" + email, WRONG_PASSWORD);
 
         assertThat(wrongPassword).hasStatus(401);
         assertThat(unknownEmail).hasStatus(401);
@@ -105,8 +105,8 @@ class LoginTest {
         double unknown = logins("unknown_email");
         double wrong = logins("wrong_password");
 
-        logIn("nobody-" + email, PASSWORD);
-        logIn(email, WRONG_PASSWORD);
+        client.logIn("nobody-" + email, PASSWORD);
+        client.logIn(email, WRONG_PASSWORD);
 
         assertThat(logins("unknown_email")).isEqualTo(unknown + 1);
         assertThat(logins("wrong_password")).isEqualTo(wrong + 1);
@@ -114,33 +114,33 @@ class LoginTest {
 
     @Test
     void logoutEndsOnlyThatSession() {
-        Cookie laptop = sessionCookie(logIn(email, PASSWORD));
-        Cookie phone = sessionCookie(logIn(email, PASSWORD));
+        Cookie laptop = LoginClient.session(client.logIn(email, PASSWORD));
+        Cookie phone = LoginClient.session(client.logIn(email, PASSWORD));
 
-        assertThat(delete("/sessions/current", laptop)).hasStatus(204);
+        assertThat(client.logOut(laptop)).hasStatus(204);
 
-        assertThat(me(laptop)).hasStatus(401);
-        assertThat(me(phone)).hasStatusOk();
+        assertThat(client.me(laptop)).hasStatus(401);
+        assertThat(client.me(phone)).hasStatusOk();
     }
 
     @Test
     void logoutEverywhereEndsEverySessionImmediately() {
-        Cookie laptop = sessionCookie(logIn(email, PASSWORD));
-        Cookie phone = sessionCookie(logIn(email, PASSWORD));
+        Cookie laptop = LoginClient.session(client.logIn(email, PASSWORD));
+        Cookie phone = LoginClient.session(client.logIn(email, PASSWORD));
 
-        assertThat(delete("/sessions", phone)).hasStatus(204);
+        assertThat(client.logOutEverywhere(phone)).hasStatus(204);
 
-        assertThat(me(laptop)).hasStatus(401);
-        assertThat(me(phone)).hasStatus(401);
+        assertThat(client.me(laptop)).hasStatus(401);
+        assertThat(client.me(phone)).hasStatus(401);
     }
 
     @Test
     void requestWithoutCsrfTokenIsRejected() {
-        Cookie session = sessionCookie(logIn(email, PASSWORD));
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
 
         assertThat(mvc.delete().uri("/sessions").cookie(session)).hasStatus(403);
 
-        assertThat(me(session)).hasStatusOk();
+        assertThat(client.me(session)).hasStatusOk();
     }
 
     @ParameterizedTest
@@ -149,10 +149,10 @@ class LoginTest {
         "expires_at = expires_at - interval '13 hours'"
     })
     void expiredSessionIsRejectedAndCleanedUp(String change) {
-        Cookie session = sessionCookie(logIn(email, PASSWORD));
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
         age(change);
 
-        assertThat(me(session)).hasStatus(401);
+        assertThat(client.me(session)).hasStatus(401);
 
         cleanup.deleteExpired();
         assertThat(jdbc.sql("SELECT count(*) FROM sessions WHERE user_id = :userId")
@@ -161,19 +161,19 @@ class LoginTest {
 
     @Test
     void activityKeepsSessionAlive() {
-        Cookie session = sessionCookie(logIn(email, PASSWORD));
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
         age("last_active_at = last_active_at - interval '10 minutes'");
-        assertThat(me(session)).hasStatusOk();
+        assertThat(client.me(session)).hasStatusOk();
         age("last_active_at = last_active_at - interval '10 minutes'");
 
-        assertThat(me(session)).hasStatusOk();
+        assertThat(client.me(session)).hasStatusOk();
     }
 
     @Test
     void signInHistorySurvivesLogout() {
-        logIn(email, WRONG_PASSWORD);
-        Cookie session = sessionCookie(logIn(email, PASSWORD));
-        delete("/sessions", session);
+        client.logIn(email, WRONG_PASSWORD);
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
+        client.logOutEverywhere(session);
 
         assertThat(jdbc.sql("""
                         SELECT type FROM security_events
@@ -188,7 +188,7 @@ class LoginTest {
 
     @Test
     void unknownEmailIsRecordedWithoutUser() {
-        logIn("nobody-" + email, PASSWORD);
+        client.logIn("nobody-" + email, PASSWORD);
 
         assertThat(jdbc.sql("SELECT count(*) FROM security_events WHERE user_id IS NULL AND ip_address = :ipAddress")
                 .param("ipAddress", ipAddress)
@@ -198,7 +198,7 @@ class LoginTest {
     @Test
     void simultaneousGuessesCannotExceedAccountLimit() throws Exception {
         List<Callable<MvcTestResult>> guesses = IntStream.range(0, 15)
-                .<Callable<MvcTestResult>>mapToObj(i -> () -> logIn(email, WRONG_PASSWORD, randomIpAddress()))
+                .<Callable<MvcTestResult>>mapToObj(i -> () -> client.logIn(email, WRONG_PASSWORD, LoginClient.randomIpAddress()))
                 .toList();
         List<Integer> statuses;
 
@@ -210,66 +210,33 @@ class LoginTest {
 
         assertThat(statuses).filteredOn(status -> status == 401).hasSize(10);
         assertThat(statuses).filteredOn(status -> status == 429).hasSize(5);
-        assertThat(logIn(email, PASSWORD)).hasStatus(429).headers().containsHeader("Retry-After");
+        assertThat(client.logIn(email, PASSWORD)).hasStatus(429).headers().containsHeader("Retry-After");
     }
 
     @Test
     void accountLimitAppliesToUnknownEmails() {
         String unknown = "nobody-" + email;
-        IntStream.range(0, 10).forEach(i -> logIn(unknown, WRONG_PASSWORD));
+        IntStream.range(0, 10).forEach(i -> client.logIn(unknown, WRONG_PASSWORD));
 
-        assertThat(logIn(unknown, WRONG_PASSWORD)).hasStatus(429);
+        assertThat(client.logIn(unknown, WRONG_PASSWORD)).hasStatus(429);
     }
 
     @Test
     void successfulLoginResetsAccountLimit() {
-        IntStream.range(0, 9).forEach(i -> logIn(email, WRONG_PASSWORD));
-        logIn(email, PASSWORD);
+        IntStream.range(0, 9).forEach(i -> client.logIn(email, WRONG_PASSWORD));
+        client.logIn(email, PASSWORD);
 
-        IntStream.range(0, 9).forEach(i -> logIn(email, WRONG_PASSWORD));
+        IntStream.range(0, 9).forEach(i -> client.logIn(email, WRONG_PASSWORD));
 
-        assertThat(logIn(email, PASSWORD)).hasStatus(204);
+        assertThat(client.logIn(email, PASSWORD)).hasStatus(204);
     }
 
     @Test
     void ipAddressLimitCoversManyAccounts() {
-        IntStream.range(0, 100).forEach(i -> logIn(i + "-" + email, WRONG_PASSWORD));
+        IntStream.range(0, 100).forEach(i -> client.logIn(i + "-" + email, WRONG_PASSWORD));
 
-        assertThat(logIn(email, PASSWORD)).hasStatus(429);
-        assertThat(logIn(email, PASSWORD, randomIpAddress())).hasStatus(204);
-    }
-
-    private MvcTestResult logIn(String address, String password) {
-        return logIn(address, password, ipAddress);
-    }
-
-    private MvcTestResult logIn(String address, String password, String from) {
-        return mvc.post().uri("/sessions")
-                .with(request -> {
-                    request.setRemoteAddr(from);
-                    return request;
-                })
-                .header("User-Agent", "Test browser")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"%s\", \"password\": \"%s\"}".formatted(address, password))
-                .exchange();
-    }
-
-    private MvcTestResult me(Cookie session) {
-        return mvc.get().uri("/users/me").cookie(session).exchange();
-    }
-
-    private MvcTestResult delete(String path, Cookie session) {
-        Cookie csrf = me(session).getResponse().getCookie("XSRF-TOKEN");
-        return mvc.method(HttpMethod.DELETE).uri(path)
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    return request;
-                })
-                .header("User-Agent", "Test browser")
-                .header("X-XSRF-TOKEN", csrf.getValue())
-                .cookie(session, csrf)
-                .exchange();
+        assertThat(client.logIn(email, PASSWORD)).hasStatus(429);
+        assertThat(client.logIn(email, PASSWORD, LoginClient.randomIpAddress())).hasStatus(204);
     }
 
     private void age(String change) {
@@ -278,14 +245,5 @@ class LoginTest {
 
     private double logins(String outcome) {
         return meters.counter("ledger.logins", "outcome", outcome).count();
-    }
-
-    private static Cookie sessionCookie(MvcTestResult response) {
-        return response.getResponse().getCookie(LoginCookie.SESSION.name());
-    }
-
-    private static String randomIpAddress() {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        return "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
     }
 }
