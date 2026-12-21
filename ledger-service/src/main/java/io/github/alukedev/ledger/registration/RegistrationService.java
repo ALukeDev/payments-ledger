@@ -2,7 +2,9 @@ package io.github.alukedev.ledger.registration;
 
 import io.github.alukedev.ledger.password.BreachedPasswordException;
 import io.github.alukedev.ledger.password.PasswordPolicy;
+import io.github.alukedev.ledger.security.RateLimiter;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.security.TooManyAttemptsException;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.UserRepository;
 import java.time.Instant;
@@ -21,6 +23,7 @@ class RegistrationService {
     private final UserRepository users;
     private final RegistrationMailer mailer;
     private final PasswordPolicy passwords;
+    private final RateLimiter limiter;
     private final TransactionOperations transactions;
     private final RegistrationProperties properties;
     private final RegistrationMetrics metrics;
@@ -30,6 +33,7 @@ class RegistrationService {
             UserRepository users,
             RegistrationMailer mailer,
             PasswordPolicy passwords,
+            RateLimiter limiter,
             TransactionOperations transactions,
             RegistrationProperties properties,
             RegistrationMetrics metrics) {
@@ -37,12 +41,21 @@ class RegistrationService {
         this.users = users;
         this.mailer = mailer;
         this.passwords = passwords;
+        this.limiter = limiter;
         this.transactions = transactions;
         this.properties = properties;
         this.metrics = metrics;
     }
 
-    void start(String requestedEmail) {
+    void start(String requestedEmail, String ipAddress) {
+        try {
+            limiter.check("registration-ip:" + ipAddress, properties.requestsPerIpAddress(),
+                    properties.requestWindow(), Instant.now());
+        } catch (TooManyAttemptsException e) {
+            metrics.request("too_many_attempts");
+            throw e;
+        }
+        metrics.request("accepted");
         String email = EmailAddress.normalise(requestedEmail);
         SecretToken token = SecretToken.generate();
         boolean saved = links.saveUnlessRecentlySent(

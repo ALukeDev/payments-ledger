@@ -23,8 +23,8 @@ class PasswordResetController {
 
     @PostMapping("/password-resets")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    void start(@Valid @RequestBody StartResetRequest body) {
-        resets.start(body.email());
+    void start(@Valid @RequestBody StartResetRequest body, HttpServletRequest request) {
+        resets.start(body.email(), request.getRemoteAddr());
     }
 
     @PostMapping("/password-resets/complete")
