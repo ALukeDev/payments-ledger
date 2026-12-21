@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type { PostBody } from '../api/client';
+import type { GetResponse, PostBody } from '../api/client';
 import { problem } from './contract';
 
 export const mockTokens = {
@@ -10,8 +10,22 @@ export const mockTokens = {
 
 export const breachedPassword = 'password1234567';
 
-export function createHandlers() {
+export const mockUser = {
+  id: '0190f7a2-6c1e-7b3c-9a4d-1f2e3d4c5b6a',
+  email: 'ada@example.com',
+  name: 'Ada Lovelace',
+  password: 'correct horse battery staple',
+} as const;
+
+export const rateLimitedEmail = 'busy@example.com';
+
+const csrfToken = 'mock-csrf-token';
+const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; SameSite=Strict`;
+
+export function createHandlers({ loggedIn = false } = {}) {
   const usedTokens = new Set<string>([mockTokens.used]);
+  let session = loggedIn;
+
 
   return [
     http.post<never, PostBody<'/registrations'>>('/api/registrations', () => new HttpResponse(null, { status: 202 })),
@@ -30,5 +44,39 @@ export function createHandlers() {
       }
       return new HttpResponse(null, { status: 201 });
     }),
+
+    http.post<never, PostBody<'/sessions'>>('/api/sessions', async ({ request }) => {
+      const { email, password } = await request.json();
+      if (email === rateLimitedEmail) {
+        return problem(429, 'too_many_attempts');
+      }
+      if (email !== mockUser.email || password !== mockUser.password) {
+        return problem(401, 'login_failed');
+      }
+      session = true;
+      return new HttpResponse(null, { status: 204, headers: { 'Set-Cookie': csrfCookie } });
+    }),
+
+    http.get('/api/users/me', () => {
+      if (!session) {
+        return new HttpResponse(null, { status: 401 });
+      }
+      const { password: _, ...user } = mockUser;
+      return HttpResponse.json<GetResponse<'/users/me'>>(user, { headers: { 'Set-Cookie': csrfCookie } });
+    }),
+
+    http.delete('/api/sessions/current', ({ request }) => endSession(request)),
+    http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
+
+  function endSession(request: Request) {
+    if (!session) {
+      return new HttpResponse(null, { status: 401 });
+    }
+    if (request.headers.get('X-XSRF-TOKEN') !== csrfToken) {
+      return new HttpResponse(null, { status: 403 });
+    }
+    session = false;
+    return new HttpResponse(null, { status: 204 });
+  }
 }

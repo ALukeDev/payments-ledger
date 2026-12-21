@@ -36,11 +36,34 @@
   },
   "logIn": {
     "title": "Log in",
-    "comingSoon": "Logging in is not built yet."
+    "email": "Email address",
+    "password": "Password",
+    "submit": "Log in",
+    "sending": "Logging in…",
+    "failed": "The email address or password is incorrect.",
+    "noReply": "We couldn't reach the bank. Check your connection and try again.",
+    "loggedOut": "You've logged out.",
+    "loggedOutEverywhere": "You've logged out on every device.",
+    "createAccount": "Create an account"
   },
   "errors": {
     "password_breached": "This password has appeared in a data breach. Choose a different one.",
     "too_many_attempts": "Too many attempts. Wait a few minutes and try again.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "signedIn": {
+    "greeting": "Logged in as {{name}}",
+    "logOut": "Log out",
+    "logOutEverywhere": "Log out on every device",
+    "logOutFailed": "We couldn't log you out, so you are still logged in. Try again."
+  },
+  "home": {
+    "title": "Your accounts",
+    "comingSoon": "Your accounts will appear here."
+  },
+  "errorPage": {
+    "title": "We couldn't reach the bank",
+    "body": "Check your connection and try again.",
+    "retry": "Try again"
   }
 }

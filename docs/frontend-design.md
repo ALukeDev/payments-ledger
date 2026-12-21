@@ -133,6 +133,13 @@ Dwarfs follow fixed routes and do not navigate freely.
 - Traffic is one-way, with separate tracks in and out of the tunnel.
 - Routes are spaced so that dwarfs never need to react to each other.
 
+### Logging in and out
+
+- Pages that need a login first ask the service who is logged in. A `401` sends the user to the login page. Any other failure offers to try again, and never shows the login page, because the user may still be logged in.
+- The session cookie is `HttpOnly`, so only the service can end a session. If logging out fails, the page says the user is still logged in. A `401` while logging out counts as logged out, because the session has already ended.
+- "Log out on every device" ends every session, including this one, and says so.
+- Mocks set the CSRF cookie and reject a request without the matching header, as the service does. Otherwise a missing header would only show up against the real service.
+
 ### Sign-up
 
 The page reached from the emailed link asks for a name and password. The link's token is removed from the address bar once it is read.
