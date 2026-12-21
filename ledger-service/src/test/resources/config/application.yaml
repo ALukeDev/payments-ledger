@@ -3,6 +3,8 @@ spring:
     host: localhost
 
 ledger:
+  mail:
+    from: no-reply@ledger.test
   test-deposits:
     enabled: true
   passwords:
