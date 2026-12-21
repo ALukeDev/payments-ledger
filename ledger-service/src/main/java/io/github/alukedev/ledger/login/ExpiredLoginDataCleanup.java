@@ -10,17 +10,14 @@ class ExpiredLoginDataCleanup {
 
     private final SessionRepository sessions;
     private final TrustedDeviceRepository devices;
-    private final PasswordResetLinkRepository resetLinks;
     private final LoginAttemptLimiter limiter;
 
     ExpiredLoginDataCleanup(
             SessionRepository sessions,
             TrustedDeviceRepository devices,
-            PasswordResetLinkRepository resetLinks,
             LoginAttemptLimiter limiter) {
         this.sessions = sessions;
         this.devices = devices;
-        this.resetLinks = resetLinks;
         this.limiter = limiter;
     }
 
@@ -29,7 +26,6 @@ class ExpiredLoginDataCleanup {
         Instant now = Instant.now();
         sessions.deleteExpired(now);
         devices.deleteExpired(now);
-        resetLinks.deleteExpired(now);
         limiter.deleteExpired(now);
     }
 }

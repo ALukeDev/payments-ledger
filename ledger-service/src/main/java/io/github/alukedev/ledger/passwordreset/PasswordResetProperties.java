@@ -1,4 +1,4 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

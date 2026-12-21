@@ -1,10 +1,11 @@
 package io.github.alukedev.ledger.login;
 
-import static io.github.alukedev.ledger.login.LoginClient.device;
-import static io.github.alukedev.ledger.login.LoginClient.session;
+import static io.github.alukedev.ledger.LoginClient.device;
+import static io.github.alukedev.ledger.LoginClient.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.alukedev.ledger.IntegrationTest;
+import io.github.alukedev.ledger.LoginClient;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
 import jakarta.servlet.http.Cookie;

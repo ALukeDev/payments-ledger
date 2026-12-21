@@ -1,8 +1,9 @@
 package io.github.alukedev.ledger.security;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -27,8 +28,8 @@ public class RateLimiter {
                         RETURNING attempts, window_ends
                         """)
                 .param("subject", hash(subject))
-                .param("windowEnds", now.plus(window).atOffset(ZoneOffset.UTC))
-                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("windowEnds", utc(now.plus(window)))
+                .param("now", utc(now))
                 .query(Attempts.class)
                 .single();
         if (current.attempts() > limit) {
@@ -42,7 +43,7 @@ public class RateLimiter {
 
     public void deleteExpired(Instant now) {
         jdbc.sql("DELETE FROM login_attempts WHERE window_ends <= :now")
-                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("now", utc(now))
                 .update();
     }
 

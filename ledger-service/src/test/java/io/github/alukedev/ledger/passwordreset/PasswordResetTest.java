@@ -1,12 +1,13 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
-import static io.github.alukedev.ledger.login.LoginClient.device;
-import static io.github.alukedev.ledger.login.LoginClient.session;
+import static io.github.alukedev.ledger.LoginClient.device;
+import static io.github.alukedev.ledger.LoginClient.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.alukedev.ledger.BreachedPasswordServer;
 import io.github.alukedev.ledger.IntegrationTest;
+import io.github.alukedev.ledger.LoginClient;
 import io.github.alukedev.ledger.Mailbox;
 import io.github.alukedev.ledger.security.SecretToken;
 import io.github.alukedev.ledger.user.UserRepository;
@@ -51,7 +52,7 @@ class PasswordResetTest {
     private PasswordResetLinkRepository links;
 
     @Autowired
-    private ExpiredLoginDataCleanup cleanup;
+    private ExpiredPasswordResetLinkCleanup cleanup;
 
     @Autowired
     private MeterRegistry meters;

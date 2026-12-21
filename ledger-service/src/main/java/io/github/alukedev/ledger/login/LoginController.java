@@ -1,6 +1,7 @@
 package io.github.alukedev.ledger.login;
 
 import io.github.alukedev.ledger.login.LoginService.LoginResult;
+import io.github.alukedev.ledger.security.ClientDetails;
 import io.github.alukedev.ledger.security.CurrentSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

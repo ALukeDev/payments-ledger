@@ -1,8 +1,8 @@
 package io.github.alukedev.ledger.account;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -41,9 +41,5 @@ class TransferRepository {
                 .param("now", utc(now))
                 .update();
         return transferId;
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return instant.atOffset(ZoneOffset.UTC);
     }
 }

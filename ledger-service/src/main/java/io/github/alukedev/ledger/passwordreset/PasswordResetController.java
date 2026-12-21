@@ -1,5 +1,6 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
+import io.github.alukedev.ledger.security.ClientDetails;
 import io.github.alukedev.ledger.security.SecretToken;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

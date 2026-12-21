@@ -1,7 +1,8 @@
 package io.github.alukedev.ledger.user;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -47,7 +48,7 @@ public class UserRepository {
                 .param("email", email)
                 .param("name", name)
                 .param("passwordHash", passwordHash)
-                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("now", utc(now))
                 .query(UUID.class)
                 .optional();
     }

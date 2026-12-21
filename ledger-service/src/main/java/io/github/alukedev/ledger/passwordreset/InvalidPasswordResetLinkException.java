@@ -1,4 +1,4 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.passwordreset;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;

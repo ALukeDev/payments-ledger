@@ -1,6 +1,6 @@
-package io.github.alukedev.ledger.login;
+package io.github.alukedev.ledger.security;
 
-enum SecurityEventType {
+public enum SecurityEventType {
     LOGIN_SUCCEEDED,
     LOGIN_FAILED,
     LOGGED_OUT,

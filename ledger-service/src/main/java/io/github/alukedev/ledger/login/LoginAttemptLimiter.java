@@ -6,7 +6,7 @@ import java.time.Instant;
 import org.springframework.stereotype.Component;
 
 @Component
-class LoginAttemptLimiter {
+public class LoginAttemptLimiter {
 
     private final RateLimiter limiter;
     private final LoginProperties properties;
@@ -26,7 +26,7 @@ class LoginAttemptLimiter {
         limiter.check("device:" + device.value(), properties.attemptsPerAccount(), properties.attemptWindow(), now);
     }
 
-    void clearAccount(String email) {
+    public void clearAccount(String email) {
         limiter.clear("account:" + email);
     }
 

@@ -1,8 +1,9 @@
 package io.github.alukedev.ledger.transfer;
 
+import static io.github.alukedev.ledger.database.Timestamps.utc;
+
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,7 +27,7 @@ class IdempotencyKeyRepository {
                 .param("userId", userId)
                 .param("key", key)
                 .param("requestHash", requestHash)
-                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("now", utc(now))
                 .update() == 1;
     }
 
@@ -55,7 +56,7 @@ class IdempotencyKeyRepository {
 
     void deleteOlderThan(Duration lifetime, Instant now) {
         jdbc.sql("DELETE FROM idempotency_keys WHERE created_at <= :cutoff")
-                .param("cutoff", now.minus(lifetime).atOffset(ZoneOffset.UTC))
+                .param("cutoff", utc(now.minus(lifetime)))
                 .update();
     }
 

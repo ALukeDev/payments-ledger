@@ -1,7 +1,10 @@
 package io.github.alukedev.ledger.login;
 
+import io.github.alukedev.ledger.security.ClientDetails;
 import io.github.alukedev.ledger.security.CurrentSession;
 import io.github.alukedev.ledger.security.SecretToken;
+import io.github.alukedev.ledger.security.SecurityEventRepository;
+import io.github.alukedev.ledger.security.SecurityEventType;
 import io.github.alukedev.ledger.security.TooManyAttemptsException;
 import io.github.alukedev.ledger.user.EmailAddress;
 import io.github.alukedev.ledger.user.StoredPassword;
@@ -28,6 +31,7 @@ class LoginService {
     private final TrustedDeviceRepository devices;
     private final SecurityEventRepository events;
     private final LoginAttemptLimiter limiter;
+    private final SignOut signOut;
     private final PasswordEncoder passwordEncoder;
     private final TransactionOperations transactions;
     private final MeterRegistry meters;
@@ -40,6 +44,7 @@ class LoginService {
             TrustedDeviceRepository devices,
             SecurityEventRepository events,
             LoginAttemptLimiter limiter,
+            SignOut signOut,
             PasswordEncoder passwordEncoder,
             TransactionOperations transactions,
             MeterRegistry meters,
@@ -49,6 +54,7 @@ class LoginService {
         this.devices = devices;
         this.events = events;
         this.limiter = limiter;
+        this.signOut = signOut;
         this.passwordEncoder = passwordEncoder;
         this.transactions = transactions;
         this.meters = meters;
@@ -118,8 +124,7 @@ class LoginService {
 
     void logOutEverywhere(CurrentSession session, ClientDetails client) {
         transactions.executeWithoutResult(transaction -> {
-            sessions.deleteAll(session.userId());
-            devices.deleteAll(session.userId());
+            signOut.everywhere(session.userId());
             events.record(session.userId(), SecurityEventType.LOGGED_OUT_EVERYWHERE, client, Instant.now());
         });
         log.atInfo().addKeyValue("user_id", session.userId()).log("Logged out everywhere");
