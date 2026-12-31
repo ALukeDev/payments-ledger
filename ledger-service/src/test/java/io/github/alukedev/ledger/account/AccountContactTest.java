@@ -42,7 +42,9 @@ class AccountContactTest {
     void openAccount() {
         email = UUID.randomUUID() + "@example.com";
         UUID userId = users.createUnlessRegistered(email, "Alice", "hash", Instant.now()).orElseThrow();
-        account = accounts.open(userId, AccountType.CURRENT, "Current account", Instant.now()).id();
+        account = accounts.openUnlessNumberTaken(
+                        userId, AccountType.CURRENT, "Current account", new AccountNumbers().next(), Instant.now())
+                .orElseThrow().id();
     }
 
     @Test

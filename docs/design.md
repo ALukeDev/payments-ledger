@@ -130,7 +130,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 |---|---|---|
 | `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
-| `accounts` | id, user_id, type, name, currency, balance, created_at | A user can have several accounts, told apart by name. `user_id`, `name` and `balance` are empty for system accounts |
+| `accounts` | id, user_id, type, name, sort_code, account_number, currency, balance, created_at | A user can have several accounts, told apart by name. Unique on sort_code and account_number. Only `id`, `type`, `currency` and `created_at` are set for system accounts |
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
@@ -271,9 +271,25 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `GET /accounts` | List the user's accounts |
 | `GET /accounts/{id}` | View balance |
 | `GET /accounts/{id}/entries` | View history, with cursor pagination |
+| `POST /payees/check` | Find an account by its numbers and check the name |
 | `GET /transfers/{id}` | View transfer status |
 | `GET /internal/accounts/{id}/contact` | Email address of an account's owner, for other services only |
 | `GET /admin/audit/transfers` | Audit view, administrators only |
+
+### Finding someone to pay
+
+A user pays someone by sort code and account number, as at any UK bank. Searching by email or name would show who has an account here.
+
+1. The user enters the numbers and the name of the person they mean to pay.
+2. `POST /payees/check` finds the account and says whether the name matches its owner. It never returns the real name.
+3. The payment is then sent to the account ID from the reply.
+
+- **Account numbers are random,** not counted upwards. Neighbouring numbers therefore say nothing, and a number does not show how many accounts exist. A number that is already taken is replaced by another before the account is opened.
+- **Every account has the same made-up sort code,** `999999`. It is stored with each account because external payments will need both numbers.
+- **The name check** ignores capitals, accents, apostrophes and other punctuation. Everything else must match, so a missing surname or a misspelling does not. A near match is not reported separately, because that would help someone guess.
+- **A name that does not match is a warning, not a refusal.** People use short and former names, so the user decides.
+- **Each user can make 20 checks an hour.** Without a limit, one user could test every number to find real accounts, or try names against one.
+- **The details are in the request body,** not the URL, so they do not appear in access logs.
 
 ## 7. Events
 
