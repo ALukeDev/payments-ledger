@@ -131,7 +131,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
 | `accounts` | id, user_id, type, name, sort_code, account_number, currency, balance, created_at | A user can have several accounts, told apart by name. Unique on sort_code and account_number. Only `id`, `type`, `currency` and `created_at` are set for system accounts |
-| `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
+| `transfers` | id, type, from_account_id, to_account_id, amount, currency, payee_name, created_at | Amount must be positive. `payee_name` is what the sender typed, for payments only. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `reconciliation_checkpoints` | account_id, balance | Total of the account's older entries |
 | `reconciliation_boundary` | entry_id | One row. The last entry the checkpoints cover |
@@ -198,7 +198,7 @@ Every kind of transfer goes through one component, `Ledger`, in the `account` pa
 
 1. `lock(from, to)` locks the customer accounts with `SELECT ... FOR UPDATE`, lowest account ID first, and reads system accounts without a lock.
 2. The caller makes its own checks on the locked accounts, such as ownership and balance.
-3. `post(type, accounts, amount, currency)` inserts the transfer and its two entries and updates the cached balance of each customer account.
+3. `post(type, accounts, amount, currency, payeeName)` inserts the transfer and its two entries and updates the cached balance of each customer account.
 
 Both methods require an existing transaction and fail without one, because a lock taken outside a transaction is released straight away. `post` only accepts accounts returned by `lock`, so a caller cannot post without locking first. `post` also writes the outbox row, so every transfer type publishes its event.
 
@@ -217,7 +217,8 @@ Content-Type: application/json
   "fromAccountId": "0b0f0c1e-6a57-4c0b-8a43-0d5a3f1c2b11",
   "toAccountId": "c2a4e9d0-1f5b-4e6f-9b1a-7e8d9c0a1b22",
   "amount": 5000,
-  "currency": "GBP"
+  "currency": "GBP",
+  "payeeName": "Grace Hopper"
 }
 ```
 
@@ -307,6 +308,17 @@ A user pays someone by sort code and account number, as at any UK bank. Searchin
 - **A name that does not match is a warning, not a refusal.** People use short and former names, so the user decides.
 - **Each user can make 20 checks an hour.** Without a limit, one user could test every number to find real accounts, or try names against one.
 - **The details are in the request body,** not the URL, so they do not appear in access logs.
+
+### Who was paid
+
+A payment can carry `payeeName`, the name the sender typed. The sender's history shows it.
+
+- **It is the typed name, not the owner's.** Showing the real one would undo the privacy of the name check.
+- **Only the sender's history returns it.** People type nicknames, which the person paid should not see.
+- **It is optional.** Payments between the user's own accounts have none, and neither do payments made before it was added.
+- **It is part of the request hash,** so a key cannot be reused with another name. A request without a name has the same hash as before, so a payment that is retried across the release is still recognised.
+- **It is not in the event or the logs,** because it is personal data.
+- **It cannot be corrected or deleted,** because transfers are append-only. It is part of the record of what the user asked for.
 
 ## 7. Events
 

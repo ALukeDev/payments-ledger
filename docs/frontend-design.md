@@ -195,6 +195,7 @@ The page lists each account's name and balance, and is refreshed when it is open
 The page shows the name, balance and history of one account. It loads, fails and refreshes in the same way as the list of accounts.
 
 - **Direction** is shown by a plus or minus sign and by words, such as "Payment sent".
+- **Who was paid** is shown for payments to someone else, as "Payment to Grace Hopper". It is the name the user typed. Money received does not say who sent it.
 - **Older entries** are added below the ones on screen, and focus moves to the first of them. Otherwise a keyboard user would lose their place when the button disappears at the end of the history. If they cannot be loaded, the entries on screen stay.
 - **A kind of entry the page does not know** is listed as "Other" with its amount. A tab opened before a release may meet one.
 - **An account that is missing or belongs to someone else** gets the same message, because the service does not say which.
@@ -399,7 +400,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 |---|---|---|
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
-| 3. The book | Accounts, history, safe payments and step-up prompt | Built. History does not yet say who was paid |
+| 3. The book | Accounts, history, safe payments and step-up prompt | Built |
 | 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |
