@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.alukedev.ledger.IntegrationTest;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,6 +66,9 @@ class OutboxRelayTest {
     @Autowired
     private MeterRegistry meters;
 
+    @Autowired
+    private Tracer tracer;
+
     private UUID key;
 
     @BeforeEach
@@ -85,6 +90,25 @@ class OutboxRelayTest {
             assertThat(header(message, "event_type")).isEqualTo("test.happened");
         });
         assertThat(isPublished(id)).isTrue();
+    }
+
+    @Test
+    void eventCarriesTheTraceOfTheRequestThatWroteIt() {
+        UUID untracedKey = UUID.randomUUID();
+        Span request = tracer.nextSpan().start();
+        try (var scope = tracer.withSpan(request)) {
+            add(key, "traced");
+        } finally {
+            request.end();
+        }
+        add(untracedKey, "untraced");
+
+        relay.run();
+
+        assertThat(messages(key)).singleElement()
+                .satisfies(message -> assertThat(header(message, "traceparent")).contains(request.context().traceId()));
+        assertThat(messages(untracedKey)).singleElement()
+                .satisfies(message -> assertThat(message.headers().lastHeader("traceparent")).isNull());
     }
 
     @Test

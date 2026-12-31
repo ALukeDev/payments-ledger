@@ -100,6 +100,9 @@ class OutboxRelay {
         var message = new ProducerRecord<>(properties.topic(), event.messageKey().toString(), event.payload());
         message.headers().add("event_id", event.id().toString().getBytes(UTF_8));
         message.headers().add("event_type", event.eventType().getBytes(UTF_8));
+        if (event.traceParent() != null) {
+            message.headers().add("traceparent", event.traceParent().getBytes(UTF_8));
+        }
         return message;
     }
 

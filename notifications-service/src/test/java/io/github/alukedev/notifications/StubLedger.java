@@ -16,6 +16,7 @@ class StubLedger implements AutoCloseable {
     private final HttpServer server;
     private final Map<String, String> emails = new ConcurrentHashMap<>();
     private volatile boolean available = true;
+    private volatile String lastTraceParent = "";
 
     StubLedger() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -35,8 +36,13 @@ class StubLedger implements AutoCloseable {
         this.available = available;
     }
 
+    String lastTraceParent() {
+        return lastTraceParent;
+    }
+
     private void respond(HttpExchange exchange) throws IOException {
         try (exchange) {
+            lastTraceParent = String.valueOf(exchange.getRequestHeaders().getFirst("traceparent"));
             String email = emails.get(exchange.getRequestURI().getPath());
             if (!available) {
                 exchange.sendResponseHeaders(503, -1);
