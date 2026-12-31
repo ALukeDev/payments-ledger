@@ -3,6 +3,8 @@ spring:
     host: localhost
 
 ledger:
+  internal-access:
+    token-hashes: a954fc0f2f00bb3a8a29a4556649ac783d8f79c67c421e4b6b75975d2f715c22
   mail:
     from: no-reply@ledger.test
   outbox:
