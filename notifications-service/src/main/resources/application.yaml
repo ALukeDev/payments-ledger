@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: notifications-service
+  datasource:
+    hikari:
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    consumer:
+      group-id: notifications
+      auto-offset-reset: earliest
+  threads:
+    virtual:
+      enabled: true
+
+notifications:
+  transfers-topic: ledger.transfers
+  retry:
+    first-delay: 1s
+    longest-delay: 30s
+    retries: 4
+
+management:
+  opentelemetry:
+    resource-attributes:
+      "[service.version]": ${NOTIFICATIONS_VERSION:dev}
+  otlp:
+    metrics:
+      export:
+        enabled: false

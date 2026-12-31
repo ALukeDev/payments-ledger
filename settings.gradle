@@ -1,3 +1,4 @@
 rootProject.name = 'payments-ledger'
 
 include 'ledger-service'
+include 'notifications-service'
