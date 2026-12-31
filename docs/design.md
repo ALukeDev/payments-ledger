@@ -134,7 +134,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
-| `outbox` | id, event_type, message_key, payload, created_at, published_at | `id` is also the event ID. `message_key` is the Kafka key. `published_at` is empty until the event is published |
+| `outbox` | id, event_type, message_key, payload, trace_parent, created_at, published_at | `id` is also the event ID. `message_key` is the Kafka key. `published_at` is empty until the event is published |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
 | `login_attempts` | subject_hash, attempts, window_ends | Counts login attempts per account, IP address and trusted device, and email requests per IP address. All are stored as hashes |
@@ -146,7 +146,7 @@ The notifications service has its own database with one table:
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on |
+| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts, trace_parent | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on |
 
 ### Balances
 
@@ -323,7 +323,7 @@ Every second, each instance of the ledger service runs the relay:
 - **Personal data** is left out of events, which carry IDs, amounts and statuses only. Event contents are not logged when a send fails.
 - **Published events** are deleted after 7 days.
 
-The `event_id` and `event_type` headers identify each message, so a consumer can skip a duplicate without reading the body.
+The `event_id` and `event_type` headers identify each message, so a consumer can skip a duplicate without reading the body. A `traceparent` header links it to the request that caused it.
 
 **Why an advisory lock.** Locking rows with `SKIP LOCKED` would let instances publish in parallel, but two of them could then send events for one transfer out of order. The lock belongs to the transaction, so Postgres releases it if the instance dies. The cost is one database connection held while waiting for Kafka, for up to 15 seconds in an outage.
 
@@ -518,7 +518,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Lock wait time and deadlocks | Shows contention on busy accounts |
 | Age of oldest pending external transfer | Shows payments needing attention |
 
-A trace ID follows each transfer from the request through the outbox to the notification.
+A trace follows each payment from the request to the email. The trace normally ends with the request, because the relay and the email sender run later on other threads. So its ID is stored with the work: on the outbox row, then in a Kafka header, then on the notification. Each step carries on that trace. A trace can therefore last for hours if an email is retried.
 
 ### Health checks
 
