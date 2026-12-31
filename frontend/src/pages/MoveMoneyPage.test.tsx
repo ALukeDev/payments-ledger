@@ -276,6 +276,16 @@ test('other pages point to a payment that is still unresolved', async () => {
   expect(screen.queryByText("We're still checking a payment.")).not.toBeInTheDocument();
 });
 
+test('a payment to someone else is picked up on its own page', async () => {
+  savePayment({ page: '/pay-someone' });
+  recordPayments();
+  const { user, router } = renderAt('/');
+
+  await user.click(await screen.findByRole('link', { name: 'Check it now' }));
+  await sentHeading();
+  expect(router.state.location.pathname).toBe('/pay-someone');
+});
+
 test.each([
   ['12 hours old', () => Date.now() - 12 * hour],
   ['dated in the future', () => Date.now() + hour],
