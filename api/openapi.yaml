@@ -634,7 +634,7 @@ components:
 
     Account:
       type: object
-      required: [id, type, name, currency, balance, availableBalance, overdraftLimit]
+      required: [id, type, name, sortCode, accountNumber, currency, balance, availableBalance, overdraftLimit]
       properties:
         id:
           type: string
