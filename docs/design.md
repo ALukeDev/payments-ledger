@@ -133,6 +133,8 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `accounts` | id, user_id, type, name, sort_code, account_number, currency, balance, created_at | A user can have several accounts, told apart by name. Unique on sort_code and account_number. Only `id`, `type`, `currency` and `created_at` are set for system accounts |
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
+| `reconciliation_checkpoints` | account_id, balance | Total of the account's older entries |
+| `reconciliation_boundary` | entry_id | One row. The last entry the checkpoints cover |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
 | `outbox` | id, event_type, message_key, payload, trace_parent, created_at, published_at | `id` is also the event ID. `message_key` is the Kafka key. `published_at` is empty until the event is published |
 | `sessions` | token_hash, user_id, created_at, last_active_at, authenticated_at, expires_at | One row per signed-in device. `authenticated_at` is when the password was last entered. Deleted on logout |
@@ -162,9 +164,22 @@ The database enforces the correctness rules, so they hold even if application co
 
 ### Reconciliation
 
-A scheduled job checks that all entries sum to zero and that every cached balance matches its entries. It publishes both results as metrics and logs each mismatched account. Any value above zero is an incident.
+Every 10 minutes, a job checks that all entries sum to zero and that every cached balance matches its entries. It publishes both results as metrics and logs each mismatched account. Any value above zero is an incident.
 
-It currently scans every entry, which will become too slow as the table grows. It will then need to check recent entries against a stored total.
+**Checkpoints.** Adding up every entry on every run gets slower for ever. Instead, `reconciliation_checkpoints` holds the total of each account's older entries, and `reconciliation_boundary` holds the ID of the last entry they cover. A run:
+
+1. Moves the boundary up to entries one hour old, and adds the ones it passes to the checkpoints.
+2. Compares each balance with its checkpoint plus the entries after the boundary.
+
+With 6 million entries, a run took 66 ms, against 1.8 seconds when it read them all. The cost now depends on the number of accounts and the last hour of entries, not on history.
+
+**Why the boundary stays an hour behind.** Entry IDs are assigned on insert, but entries become visible on commit. If the boundary moved past an entry that had not committed yet, no later run would count it. Transfers take milliseconds, so an hour is far more than enough. If one ever did take longer, its accounts would be reported as mismatched. The mistake is a false alarm, not a missed problem.
+
+**One snapshot.** The boundary, checkpoints, entries and balances are read in one repeatable-read transaction. Otherwise another instance could move the boundary between two reads, and some entries would be counted twice.
+
+**Daily check of history.** Every night at 03:00 UTC, a second job adds up the old entries again and compares them with the checkpoints. Without it, a change to an old entry would never be noticed, because the regular check no longer reads old entries. Triggers already block such changes, so this catches a trigger that was bypassed.
+
+**If a checkpoint is wrong**, find out why before anything else. Then empty `reconciliation_checkpoints`, set the boundary back to the zero UUID, and the next run rebuilds both from the entries.
 
 ### System accounts
 
@@ -552,7 +567,7 @@ The alert rules are in [`grafana/alerts.yaml`](../grafana/alerts.yaml) and are l
 | Alert | Fires when |
 |---|---|
 | Transfer events are not being published | The oldest event has waited over a minute, for a minute |
-| The ledger does not reconcile | Entries do not sum to zero, or any cached balance is wrong |
+| The ledger does not reconcile | Entries do not sum to zero, any cached balance is wrong, or old entries have changed |
 | Transfer events were set aside | Anything reaches the dead-letter topic |
 | Payment emails were given up on | Any email is abandoned |
 | A service has stopped reporting, one rule for each service | No metrics for two minutes, for two more |
