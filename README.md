@@ -49,13 +49,29 @@ Set `LEDGER_PORT` to point the front end at a service on another port.
 
 The tests start their own containers. `docker compose down` stops the local database and keeps its data. Add `-v` to delete the data too.
 
+To run a load test, run the packaged ledger, which is faster than `bootRun`. It needs higher limits for one IP address, because the test creates its own users:
+
+```bash
+./gradlew :ledger-service:bootJar
+```
+
+```bash
+java -jar ledger-service/build/libs/ledger-service-0.0.1-SNAPSHOT.jar --spring.profiles.active=local --ledger.registration.requests-per-ip-address=1000 --ledger.login.attempts-per-ip-address=1000
+```
+
+```bash
+docker run --rm -v ./load-tests:/scripts:ro --network payments-ledger_default --add-host host.docker.internal:host-gateway -e API=http://host.docker.internal:8080/api -e MAILPIT=http://mailpit:8025 -e SCENARIO=busy grafana/k6:1.4.0 run /scripts/payments.js
+```
+
+`SCENARIO` is `spread` (random accounts), `busy` (all to one account) or `climb` (up to 8 times the rate). `RATE`, `DURATION` and `USERS` can be set the same way.
+
 ## Roadmap
 
 - [x] Foundation: service, database, migrations, tests and CI
 - [x] Login, including trusted devices and password reset
 - [ ] Accounts and transfers
-- [ ] Events and notifications
-- [ ] Dashboards, alerts and load tests
+- [x] Events and notifications
+- [x] Dashboards, alerts and load tests
 - [ ] External transfers through a simulated bank
 
 The [design specification](docs/design.md) covers the data model, transfer flow, security, failure handling and rejected alternatives. The [front-end design](docs/frontend-design.md) describes the front end, and the [API contract](api/openapi.yaml) describes every endpoint.
