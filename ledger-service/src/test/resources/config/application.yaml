@@ -5,6 +5,8 @@ spring:
 ledger:
   mail:
     from: no-reply@ledger.test
+  outbox:
+    relay-interval: 1h
   test-deposits:
     enabled: true
   passwords:

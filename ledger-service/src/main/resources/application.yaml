@@ -1,6 +1,13 @@
 spring:
   application:
     name: ledger-service
+  kafka:
+    producer:
+      acks: all
+      properties:
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
   mail:
     properties:
       "[mail.smtp.connectiontimeout]": 5000
@@ -30,6 +37,11 @@ ledger:
     key-lifetime: 24h
   reconciliation:
     interval: 10m
+  outbox:
+    topic: ledger.transfers
+    relay-interval: 1s
+    batch-size: 500
+    retention: 7d
   passwords:
     breach-check-url: https://api.pwnedpasswords.com/range/
     breach-check-timeout: 2s
