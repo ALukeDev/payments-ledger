@@ -135,7 +135,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
 | `outbox` | id, event_type, message_key, payload, created_at, published_at | `id` is also the event ID. `message_key` is the Kafka key. `published_at` is empty until the event is published |
-| `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
+| `sessions` | token_hash, user_id, created_at, last_active_at, authenticated_at, expires_at | One row per signed-in device. `authenticated_at` is when the password was last entered. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
 | `login_attempts` | subject_hash, attempts, window_ends | Counts login attempts per account, IP address and trusted device, and email requests per IP address. All are stored as hashes |
 | `trusted_devices` | token_hash, user_id, created_at, last_used_at, expires_at | One row per browser that has logged in. Only a hash of the token is stored |
@@ -210,6 +210,7 @@ Content-Type: application/json
 | `202 Accepted` | External transfer pending |
 | `400 Bad Request` | Invalid request or missing idempotency key |
 | `401 Unauthorized` | Missing, expired or cancelled session |
+| `403 Forbidden` | The password must be entered again to pay someone new, or the CSRF token is missing or wrong |
 | `404 Not Found` | Account does not exist, or the sending account is not the caller's |
 | `422 Unprocessable Content` | Insufficient funds, or the key was reused with different details |
 
@@ -222,7 +223,7 @@ All of these steps run in one database transaction:
 1. Insert the idempotency key. If it already exists, compare the request hash, then return the saved response or reject the mismatch.
 2. Lock both account rows with `SELECT ... FOR UPDATE`, lowest account ID first.
 3. Check that the caller owns the sending account.
-4. Check the balance.
+4. Check the balance. Then, for an account the user has never paid, check that the password was entered recently.
 5. Insert the transfer and its two entries.
 6. Update both cached balances.
 7. Insert the event into the outbox.
@@ -260,6 +261,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `POST /registrations/complete` | Use the link to choose a name and password and create the user |
 | `POST /sessions` | Log in |
 | `DELETE /sessions/current` | Log out |
+| `POST /sessions/current/reauthentication` | Enter the password again before a risky action |
 | `DELETE /sessions` | Log out everywhere |
 | `POST /password-resets` | Request a reset link, always `202` for a valid email address |
 | `POST /password-resets/complete` | Use the link to choose a new password |
@@ -375,6 +377,11 @@ Login flows are written in this project. Password hashing uses Spring Security a
 - **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
 - **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
 - **The CSRF token** is replaced at login and then stays the same until the next login. Replacing it at login means a token planted in the browser beforehand is no use. It is not replaced on other requests, because a page that reads and changes data at the same time could then send a token that had just been replaced, and be refused.
+- **Entering the password again.** Paying another user's account for the first time needs a password entered in the last five minutes, at login or through `POST /sessions/current/reauthentication`. Without one the service answers `403` with `reauthentication_required`. This limits what someone with a stolen session or an unlocked computer can do.
+  - **The session token is replaced** when the password is accepted, and the old one stops working at once. Otherwise a stolen copy of the token would gain the same five minutes. The session's 12-hour limit does not move.
+  - **A wrong password** is `422`, not `401`, because `401` always means there is no session. It counts towards the login limits below.
+  - **The refusal is not stored** against the idempotency key, so the same payment can continue afterwards. A repeat of a payment that already completed gets its stored reply without the check.
+  - **An account counts as paid before** once any of the user's accounts has sent it a payment. Being paid by it does not count.
 - **Login attempts** are limited to 10 per account and 100 per IP address every 15 minutes. A successful login resets the account's count. The same limits apply to unknown emails.
 - **Trusted devices** skip the account limit, so someone using up the attempts on purpose cannot keep the owner out. See below.
 - **Sign-in history** is kept separately from sessions, so it survives logout.
