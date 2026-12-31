@@ -4,7 +4,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. Users can register, log in, open accounts, add test money and pay each other. Every transfer publishes an event to Kafka.
+**Status:** early development. Users can register, log in, open accounts, add test money and pay each other. Every transfer publishes an event to Kafka, and the notifications service records who to tell. It does not send emails yet.
 
 ## Design goals
 
@@ -23,7 +23,8 @@ You need Java 25 and Docker. The Gradle wrapper downloads the right version of G
 ```sh
 ./gradlew build                     # compile and run the tests
 docker compose up -d --wait         # start Postgres, Kafka, Mailpit and Grafana
-./gradlew :ledger-service:bootRun   # start the service on port 8080
+./gradlew :ledger-service:bootRun   # start the ledger on port 8080
+./gradlew :notifications-service:bootRun   # in another terminal, start notifications on port 8081
 curl -i localhost:8080/registrations -H 'Content-Type: application/json' -d '{"email":"alice@example.com"}'
 ```
 
