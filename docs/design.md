@@ -377,6 +377,7 @@ Login flows are written in this project. Password hashing uses Spring Security a
 - **Log out everywhere** deletes all of the user's sessions and trusted devices.
 - **Expiry** is 15 minutes without activity, or 12 hours in total. Activity is recorded at most once a minute.
 - **The session cookie** is `HttpOnly`, `Secure` and `SameSite`. Requests that change data are also protected against cross-site request forgery.
+- **The CSRF token** is replaced at login and then stays the same until the next login. Replacing it at login means a token planted in the browser beforehand is no use. It is not replaced on other requests, because a page that reads and changes data at the same time could then send a token that had just been replaced, and be refused.
 - **Login attempts** are limited to 10 per account and 100 per IP address every 15 minutes. A successful login resets the account's count. The same limits apply to unknown emails.
 - **Trusted devices** skip the account limit, so someone using up the attempts on purpose cannot keep the owner out. See below.
 - **Sign-in history** is kept separately from sessions, so it survives logout.
