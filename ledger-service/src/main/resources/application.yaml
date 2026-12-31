@@ -53,6 +53,9 @@ ledger:
     resend-cooldown: 1m
     requests-per-ip-address: 10
     request-window: 1h
+  payees:
+    checks-per-user: 20
+    check-window: 1h
   password-reset:
     link-lifetime: 15m
     resend-cooldown: 1m

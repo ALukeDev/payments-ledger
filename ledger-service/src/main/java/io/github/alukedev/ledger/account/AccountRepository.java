@@ -16,11 +16,16 @@ import org.springframework.stereotype.Repository;
 class AccountRepository {
 
     private static final String GBP = "GBP";
+    private static final String SORT_CODE = "999999";
+    private static final String ACCOUNT_COLUMNS =
+            "id, type, name, sort_code, account_number, currency, balance";
 
     private static final RowMapper<Account> ACCOUNT = (row, number) -> Account.withoutOverdraft(
             row.getObject("id", UUID.class),
             AccountType.of(row.getString("type")),
             row.getString("name"),
+            row.getString("sort_code"),
+            row.getString("account_number"),
             row.getString("currency"),
             row.getLong("balance"));
 
@@ -44,30 +49,48 @@ class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    Account open(UUID userId, AccountType type, String name, Instant now) {
+    Optional<Account> openUnlessNumberTaken(
+            UUID userId, AccountType type, String name, String accountNumber, Instant now) {
         return jdbc.sql("""
-                        INSERT INTO accounts (user_id, type, name, currency, balance, created_at)
-                        VALUES (:userId, :type, :name, :currency, 0, :now)
-                        RETURNING id, type, name, currency, balance
-                        """)
+                        INSERT INTO accounts
+                            (user_id, type, name, sort_code, account_number, currency, balance, created_at)
+                        VALUES (:userId, :type, :name, :sortCode, :accountNumber, :currency, 0, :now)
+                        ON CONFLICT (sort_code, account_number) DO NOTHING
+                        RETURNING\s""" + ACCOUNT_COLUMNS)
                 .param("userId", userId)
                 .param("type", type.value())
                 .param("name", name)
+                .param("sortCode", SORT_CODE)
+                .param("accountNumber", accountNumber)
                 .param("currency", GBP)
                 .param("now", utc(now))
                 .query(ACCOUNT)
-                .single();
+                .optional();
+    }
+
+    Optional<OwnedAccount> findByNumber(String sortCode, String accountNumber) {
+        return jdbc.sql("""
+                        SELECT id, user_id FROM accounts
+                        WHERE sort_code = :sortCode AND account_number = :accountNumber
+                        """)
+                .param("sortCode", sortCode)
+                .param("accountNumber", accountNumber)
+                .query(OwnedAccount.class)
+                .optional();
+    }
+
+    record OwnedAccount(UUID id, UUID userId) {
     }
 
     List<Account> findAll(UUID userId) {
-        return jdbc.sql("SELECT id, type, name, currency, balance FROM accounts WHERE user_id = :userId ORDER BY id")
+        return jdbc.sql("SELECT " + ACCOUNT_COLUMNS + " FROM accounts WHERE user_id = :userId ORDER BY id")
                 .param("userId", userId)
                 .query(ACCOUNT)
                 .list();
     }
 
     Optional<Account> find(UUID accountId, UUID userId) {
-        return jdbc.sql("SELECT id, type, name, currency, balance FROM accounts WHERE id = :id AND user_id = :userId")
+        return jdbc.sql("SELECT " + ACCOUNT_COLUMNS + " FROM accounts WHERE id = :id AND user_id = :userId")
                 .param("id", accountId)
                 .param("userId", userId)
                 .query(ACCOUNT)
