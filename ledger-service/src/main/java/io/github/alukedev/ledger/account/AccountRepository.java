@@ -41,6 +41,7 @@ class AccountRepository {
             row.getObject("transfer_id", UUID.class),
             TransferType.of(row.getString("type")),
             row.getLong("amount"),
+            row.getString("payee_name"),
             row.getObject("created_at", OffsetDateTime.class).toInstant());
 
     private final JdbcClient jdbc;
@@ -138,7 +139,8 @@ class AccountRepository {
 
     List<Entry> entries(UUID accountId, @Nullable UUID before, int limit) {
         return jdbc.sql("""
-                        SELECT e.id, e.transfer_id, t.type, e.amount, e.created_at
+                        SELECT e.id, e.transfer_id, t.type, e.amount, e.created_at,
+                               CASE WHEN t.from_account_id = e.account_id THEN t.payee_name END AS payee_name
                         FROM entries e
                         JOIN transfers t ON t.id = e.transfer_id
                         WHERE e.account_id = :accountId AND (CAST(:before AS uuid) IS NULL OR e.id < :before)
