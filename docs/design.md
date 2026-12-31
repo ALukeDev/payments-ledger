@@ -434,11 +434,13 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 - **A shared token.** The caller sends a random secret as a bearer token. The ledger's settings hold only its SHA-256 hash, so reading them does not reveal it. With no hash configured, every request is refused.
 - **Rotation.** Settings can list several hashes, so a new token can be added before the old one is removed.
 - **Kept apart from user sessions.** `/internal` has its own security rules. A session cookie does not work there, and the service token does not work anywhere else. No cookie is read, so there is no CSRF risk to guard against.
-- **Not public.** The load balancer must not forward `/internal`. The token still protects it if that is misconfigured.
+- **Not public.** The load balancer must not forward `/api/internal`. The token still protects it if that is misconfigured.
 
 A shared token cannot say which service is calling. That is enough for one caller. With several, short-lived tokens from an identity provider or mutual TLS would be the next step.
 
 ### Behind a load balancer
+
+The site and the API share one origin, so the service serves everything under `/api`. It is set once as the context path, and controllers do not repeat it. The CSRF cookie is set for `/`, not `/api`, because the pages that read it are outside `/api`.
 
 The service runs behind a load balancer that ends TLS. Without care, every request would appear to come from the load balancer, so all users would share one IP address limit and every security event would record the same address.
 
@@ -519,6 +521,8 @@ Telemetry includes the service version, so a change can be matched to a release.
 A trace ID follows each transfer from the request through the outbox to the notification.
 
 ### Health checks
+
+Health and other management endpoints are served on their own port, 9080. The load balancer forwards only the main port, so they are never public, whatever the paths or access rules are. Endpoints other than health still need a login.
 
 Liveness and readiness report on the instance itself and leave out shared dependencies such as Postgres. If liveness included Postgres, an outage would restart every healthy instance. If readiness included it, every instance would leave the load balancer together. Affected requests return `503` instead, and a separate alert covers the database.
 

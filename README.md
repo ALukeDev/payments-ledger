@@ -25,8 +25,10 @@ You need Java 25 and Docker. The Gradle wrapper downloads the right version of G
 docker compose up -d --wait         # start Postgres, Kafka, Mailpit and Grafana
 ./gradlew :ledger-service:bootRun   # start the ledger on port 8080
 ./gradlew :notifications-service:bootRun   # in another terminal, start notifications on port 8081
-curl -i localhost:8080/registrations -H 'Content-Type: application/json' -d '{"email":"alice@example.com"}'
+curl -i localhost:8080/api/registrations -H 'Content-Type: application/json' -d '{"email":"alice@example.com"}'
 ```
+
+Health checks are on separate ports, at http://localhost:9080/actuator/health for the ledger and http://localhost:9081/actuator/health for notifications.
 
 Emails are caught by Mailpit at http://localhost:8025. Nothing is sent to real addresses.
 
