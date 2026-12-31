@@ -54,6 +54,12 @@ public final class SignedInUser {
                 .exchange();
     }
 
+    public SignedInUser enterPasswordAgain() {
+        MvcTestResult response =
+                post("/sessions/current/reauthentication", "{\"password\": \"%s\"}".formatted(PASSWORD));
+        return new SignedInUser(mvc, LoginClient.session(response), csrf);
+    }
+
     public MvcTestResult postWithoutCsrfToken(String path, String json) {
         return mvc.post().uri(path).cookie(session).contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }

@@ -44,6 +44,10 @@ public class Ledger {
         return new PostedTransfer(transferId, now);
     }
 
+    public boolean hasPaid(UUID userId, UUID toAccountId) {
+        return transfers.hasPaid(userId, toAccountId);
+    }
+
     public UUID systemAccount(AccountType type) {
         return accounts.systemAccount(type);
     }

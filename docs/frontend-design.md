@@ -264,7 +264,6 @@ The check compares contracts only. It does not show that the service follows the
 
 | Change | Reason |
 |---|---|
-| `reauthentication_required` error, and the time the user last proved who they are on each session | Step-up authentication |
 | A way to mark background requests so that they do not extend the session | Keeps the 15-minute limit working |
 | `/api` prefix | One origin for the site and API |
 | Create a demo user | Public demo |
@@ -284,7 +283,7 @@ The check compares contracts only. It does not show that the service follows the
 
 **One origin.** The site and API share an origin, with the API under `/api`. The development server forwards `/api` to the ledger service. No cross-origin access is needed.
 
-**Step-up authentication.** Paying someone new, making a large payment and changing an email address or password all need fresh proof of identity, which lasts about five minutes. The backend enforces this. Passwords are used first. Passkeys are preferred later, because a script in the page cannot copy one.
+**Step-up authentication.** Paying someone new, making a large payment and changing an email address or password all need fresh proof of identity, which lasts about five minutes. The backend enforces this, so far for paying someone new. Passwords are used first. Passkeys are preferred later, because a script in the page cannot copy one.
 
 **Background activity.** Automatic refreshes never extend the session. Otherwise an abandoned device would stay logged in.
 
