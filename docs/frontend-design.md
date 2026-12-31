@@ -205,11 +205,22 @@ One OpenAPI file, [`api/openapi.yaml`](../api/openapi.yaml), describes every end
 |---|---|
 | TypeScript types generated from the contract | Front-end code using a field that was renamed or removed |
 | Mocks typed from the contract | Mocks that no longer match the service |
-| CI compares the contract with the previous version | Breaking changes |
+| CI compares the contract with the branch being merged into, using oasdiff | Breaking changes |
 
 Backend tests that compare real responses with the contract were considered and left out. With one developer changing both sides in the same pull request, an unagreed Java change is unlikely, and review catches it. They are worth adding if a second team or client starts depending on the API.
 
 Tabs opened before a release keep running the old front end. Breaking changes are therefore made in three steps: add the new field, move every user of the old one, then remove it.
+
+The CI check changes two of oasdiff's defaults, in [`api/oasdiff-severity.txt`](../api/oasdiff-severity.txt):
+
+| Change | Result | Reason |
+|---|---|---|
+| Removing an optional field from a response | Fails | An old tab may still read it. By default this is not reported |
+| Adding a value to a list in a response, such as an error code | Warns | An unknown error code already gets a general message, so this is safe there. A new kind of account or payment needs a person to check that an old tab copes |
+
+The last of the three steps is meant to fail the check. The agreed removal is then listed in a file passed to oasdiff as `--err-ignore`, so the exception is reviewed in the same pull request. That file is added when it is first needed.
+
+The check compares contracts only. It does not show that the service follows the contract.
 
 ### Backend changes needed
 

@@ -1,0 +1,27 @@
+name: Contract
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  breaking-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: >
+          go run github.com/oasdiff/oasdiff@v1.46.0 breaking
+          HEAD^1:api/openapi.yaml api/openapi.yaml
+          --severity-levels api/oasdiff-severity.txt
+          --fail-on ERR
+          --format githubactions
