@@ -26,17 +26,19 @@ class Notification {
     private @Nullable Instant sentAt;
     private @Nullable Instant nextAttemptAt;
     private int attempts;
+    private @Nullable String traceParent;
 
     protected Notification() {
     }
 
-    Notification(UUID eventId, TransferCompleted transfer, Instant now) {
+    Notification(UUID eventId, TransferCompleted transfer, @Nullable String traceParent, Instant now) {
         this.eventId = eventId;
         this.accountId = transfer.toAccountId();
         this.transferId = transfer.transferId();
         this.amount = transfer.amount();
         this.currency = transfer.currency();
         this.completedAt = transfer.completedAt();
+        this.traceParent = traceParent;
         this.createdAt = now;
         this.nextAttemptAt = now;
     }
@@ -89,6 +91,10 @@ class Notification {
 
     @Nullable Instant nextAttemptAt() {
         return nextAttemptAt;
+    }
+
+    @Nullable String traceParent() {
+        return traceParent;
     }
 
     int attempts() {

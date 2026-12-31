@@ -1,6 +1,9 @@
 package io.github.alukedev.notifications;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.transport.ReceiverContext;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,18 +24,21 @@ class EmailSender {
     private final JavaMailSender mail;
     private final NotificationsProperties.Email settings;
     private final MeterRegistry meters;
+    private final ObservationRegistry observations;
 
     EmailSender(
             NotificationQueue queue,
             ContactClient contacts,
             JavaMailSender mail,
             NotificationsProperties properties,
-            MeterRegistry meters) {
+            MeterRegistry meters,
+            ObservationRegistry observations) {
         this.queue = queue;
         this.contacts = contacts;
         this.mail = mail;
         this.settings = properties.email();
         this.meters = meters;
+        this.observations = observations;
     }
 
     @Scheduled(fixedDelayString = "${notifications.email.interval}",
@@ -42,9 +48,17 @@ class EmailSender {
         do {
             due = queue.claimDue(Instant.now());
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-                due.forEach(notification -> executor.submit(() -> send(notification)));
+                due.forEach(notification -> executor.submit(() -> sendInItsTrace(notification)));
             }
         } while (due.size() == settings.batchSize());
+    }
+
+    private void sendInItsTrace(Notification notification) {
+        var payment = new ReceiverContext<Notification>(
+                (carrier, header) -> header.equals("traceparent") ? carrier.traceParent() : null);
+        payment.setCarrier(notification);
+        Observation.createNotStarted("notifications.email.send", () -> payment, observations)
+                .observe(() -> send(notification));
     }
 
     private void send(Notification notification) {

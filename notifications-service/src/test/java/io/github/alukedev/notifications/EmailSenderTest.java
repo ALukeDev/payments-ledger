@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,16 @@ class EmailSenderTest {
         assertThat(mailbox.messagesTo(email)).singleElement().asString()
                 .contains("You received £1,234.50 on 1 July 2026 at 13:00.");
         assertThat(find(id).sentAt()).isNotNull();
+    }
+
+    @Test
+    void emailBelongsToTheTraceOfThePayment() {
+        String traceId = UUID.randomUUID().toString().replace("-", "");
+        add(account, "00-" + traceId + "-00f067aa0ba902b7-01");
+
+        sender.run();
+
+        assertThat(ledger.lastTraceParent()).contains(traceId);
     }
 
     @Test
@@ -159,9 +170,13 @@ class EmailSenderTest {
     }
 
     private UUID add(UUID accountId) {
+        return add(accountId, null);
+    }
+
+    private UUID add(UUID accountId, @Nullable String traceParent) {
         var transfer = new TransferCompleted(
                 UUID.randomUUID(), "payment", accountId, 123_450, "GBP", Instant.parse("2026-07-01T12:00:00Z"));
-        return notifications.save(new Notification(UUID.randomUUID(), transfer, Instant.now())).id();
+        return notifications.save(new Notification(UUID.randomUUID(), transfer, traceParent, Instant.now())).id();
     }
 
     private void makeDue(UUID id) {

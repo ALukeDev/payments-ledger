@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
+import org.jspecify.annotations.Nullable;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,8 +44,13 @@ class TransferListener {
             count("duplicate");
             return;
         }
-        notifications.save(new Notification(eventId, transfer, Instant.now()));
+        notifications.save(new Notification(eventId, transfer, traceParent(message), Instant.now()));
         count("created");
+    }
+
+    private static @Nullable String traceParent(ConsumerRecord<String, String> message) {
+        Header header = message.headers().lastHeader("traceparent");
+        return header == null ? null : new String(header.value(), UTF_8);
     }
 
     private static String header(ConsumerRecord<String, String> message, String name) {
