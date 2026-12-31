@@ -175,6 +175,25 @@ The field stays editable after no reply. The user may have noticed a mistake, an
 
 Sign-up and reset share the code that reads the token and the password field. Each page handles its own replies, because the same reply means something different on each.
 
+### The accounts page
+
+The page lists each account's name and balance, and is refreshed when it is opened and when the user returns to the tab.
+
+| Situation | Behaviour |
+|---|---|
+| First load fails | Says the accounts could not be loaded, with Try again. Never shown as having no accounts |
+| Refresh fails | Keeps the last balances and says they may be out of date |
+| `401` | Goes to the login page |
+
+- **Failed reads are not retried silently.** The user is told at once and chooses when to try again.
+- **Nothing refreshes unless the user does something.** Polling, and refreshing when the connection returns, would keep an abandoned session alive. They wait until the service can tell background requests apart (section 5).
+- **Fetched data lives only as long as the signed-in pages.** Logging out discards it, so the next person on the device cannot see it.
+- **Known gap:** if a different user logs in from another tab, this tab keeps the first user's name until it is reloaded, while a refresh shows the second user's accounts. It must be closed before payments are added.
+
+### Opening an account
+
+The user must choose a name. Opening an account has no idempotency key, so trying again after no reply could open a second one. The page therefore does not offer to try again. It says the account may already be open and sends the user to their accounts to check.
+
 ## 4. Sending a payment safely
 
 The browser creates the idempotency key. **A key belongs to one intended payment, not to a page visit.**
@@ -339,12 +358,12 @@ When a release causes harm, the first step is to return to the previous version.
 | 3D | Three.js with React Three Fiber | Lets the scene share state with the rest of the app |
 | Page addresses | React Router | The sign-up link needs its own page |
 | Text | react-i18next | Keeps text in translation files |
-| Server data | TanStack Query | Handles caching, retries and refresh on return |
+| Server data | TanStack Query | Handles caching, stale data and refresh on return |
 | Contract types | openapi-typescript | Generates types without adding code to the site |
 | Mocks | Mock Service Worker | The app makes real requests, which are answered in the browser |
 | Tests | Vitest and Playwright | Fast rule tests, and all three browser engines |
 
-TanStack Query's automatic retries are not used for payments, which follow section 4.
+TanStack Query's automatic retries are turned off. Payments follow section 4.
 
 ## 14. Delivery plan
 
