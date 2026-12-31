@@ -1,5 +1,6 @@
 package io.github.alukedev.ledger.account;
 
+import io.github.alukedev.ledger.outbox.Outbox;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -11,10 +12,12 @@ public class Ledger {
 
     private final AccountRepository accounts;
     private final TransferRepository transfers;
+    private final Outbox outbox;
 
-    Ledger(AccountRepository accounts, TransferRepository transfers) {
+    Ledger(AccountRepository accounts, TransferRepository transfers, Outbox outbox) {
         this.accounts = accounts;
         this.transfers = transfers;
+        this.outbox = outbox;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -37,6 +40,7 @@ public class Ledger {
         if (to.isCustomerAccount()) {
             accounts.addToBalance(to.id(), amount);
         }
+        outbox.add(new TransferCompleted(transferId, type, from.id(), to.id(), amount, currency, now), now);
         return new PostedTransfer(transferId, now);
     }
 
