@@ -128,7 +128,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 |---|---|---|
 | `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
-| `accounts` | id, user_id, type, currency, balance, created_at | A user can have several accounts. `user_id` and `balance` are empty for system accounts |
+| `accounts` | id, user_id, type, name, currency, balance, created_at | A user can have several accounts, told apart by name. `user_id`, `name` and `balance` are empty for system accounts |
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
@@ -150,7 +150,7 @@ The database enforces the correctness rules, so they hold even if application co
 
 - **Balanced transfers.** A trigger checks each transfer when the transaction commits. It must have exactly two entries: the transfer amount taken from the sending account and added to the receiving one. The check waits until commit because the first entry on its own never balances.
 - **Append-only history.** Triggers reject any update, delete or truncate on `transfers` and `entries`.
-- **No overdrafts.** A check constraint stops a customer balance going below zero.
+- **No overdrafts.** A check constraint stops a customer balance going below zero. The API already returns `availableBalance` and `overdraftLimit`, so clients never assume that the balance is what can be spent. The limit is always zero and is not stored until overdrafts are built.
 
 ### Reconciliation
 
@@ -256,7 +256,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `POST /password-resets` | Request a reset link, always `202` for a valid email address |
 | `POST /password-resets/complete` | Use the link to choose a new password |
 | `GET /users/me` | View the signed-in user |
-| `POST /accounts` | Open an account |
+| `POST /accounts` | Open an account, with an optional name |
 | `POST /accounts/{id}/test-deposits` | Add up to £10,000 of test money. The endpoint only exists when enabled, which is in local development and tests |
 | `GET /accounts` | List the user's accounts |
 | `GET /accounts/{id}` | View balance |

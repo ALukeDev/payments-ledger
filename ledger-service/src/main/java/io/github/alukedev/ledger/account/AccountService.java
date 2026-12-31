@@ -24,8 +24,8 @@ class AccountService {
         this.transactions = transactions;
     }
 
-    Account open(UUID userId, AccountType type) {
-        Account account = accounts.open(userId, type, Instant.now());
+    Account open(UUID userId, AccountType type, String name) {
+        Account account = accounts.open(userId, type, name, Instant.now());
         log.atInfo().addKeyValue("user_id", userId).addKeyValue("account_id", account.id()).log("Account opened");
         return account;
     }
@@ -53,7 +53,7 @@ class AccountService {
             PostedTransfer transfer = ledger.post(TransferType.TEST_DEPOSIT, locked, amount, account.currency());
             log.atInfo().addKeyValue("account_id", accountId).addKeyValue("transfer_id", transfer.id())
                     .log("Test deposit");
-            return new Account(account.id(), account.type(), account.currency(), account.balance() + amount);
+            return get(accountId, userId);
         });
     }
 }
