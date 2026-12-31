@@ -13,7 +13,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.tomcat.remoteip.internal-proxies=127[.]0[.]0[.]1|10[.]0[.]0[.][0-9]+")
+        properties = {
+            "management.server.port=0",
+            "server.tomcat.remoteip.internal-proxies=127[.]0[.]0[.]1|10[.]0[.]0[.][0-9]+"
+        })
 @Import(ContainersTestConfiguration.class)
 class TrustedProxyTest {
 

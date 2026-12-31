@@ -254,6 +254,7 @@ paths:
           description: Account opened
           headers:
             Location:
+              description: Path of the new account, including `/api`
               schema:
                 type: string
           content:

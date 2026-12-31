@@ -14,12 +14,14 @@ spring:
 
 notifications:
   ledger:
-    url: http://localhost:8080
+    url: http://localhost:8080/api
     token: local-notifications-token
   email:
     from: no-reply@ledger.test
 
 management:
+  server:
+    port: 9081
   opentelemetry:
     otlp:
       endpoint: http://localhost:4318
