@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { createHandlers, lostReplyAmount, mockAccounts, mockUser } from '../mocks/handlers';
+import { createHandlers, lostReplyAmount, mockAccounts, mockOtherAccountId, mockUser } from '../mocks/handlers';
 import { problem } from '../mocks/contract';
 import { routes } from '../routes';
 import { renderAt } from '../test/render';
@@ -357,4 +357,114 @@ test('the logout warning goes away once the payment is resolved', async () => {
   release();
   await sentHeading();
   expect(screen.queryByRole('button', { name: 'Log out anyway' })).not.toBeInTheDocument();
+});
+
+describe('paying someone new without a recent password', () => {
+  const newPayee = { body: { ...body, toAccountId: mockOtherAccountId }, toName: 'Grace' };
+  const passwordHeading = () => screen.findByRole('heading', { name: 'Enter your password again' });
+
+  function pay(...extra: Parameters<typeof server.use>) {
+    savePayment(newPayee);
+    const sent: Sent[] = [];
+    server.use(
+      http.post('/api/transfers', async ({ request }) => {
+        sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() });
+      }),
+      ...extra,
+      ...createHandlers({ loggedIn: true, passwordAge: hour }),
+    );
+    return { sent, ...renderAt('/move-money') };
+  }
+
+  async function enter(user: ReturnType<typeof renderAt>['user'], password: string) {
+    await user.type(await screen.findByLabelText('Password'), password);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+  }
+
+  test('asks for the password, then sends the same payment', async () => {
+    const { sent, user } = pay();
+
+    expect(await passwordHeading()).toHaveFocus();
+    expect(screen.getByText(/Nothing has been sent yet\. Enter your password to send £25\.50/)).toBeVisible();
+    await enter(user, mockUser.password);
+
+    expect(await sentHeading()).toHaveFocus();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  test('the payment is saved again before it is sent', async () => {
+    const saved: (string | null)[] = [];
+    const { user } = pay(
+      http.post('/api/transfers', () => {
+        saved.push(sessionStorage.getItem('pendingPayment'));
+      }),
+    );
+    await enter(user, mockUser.password);
+
+    await sentHeading();
+    expect(JSON.parse(saved[1]!)).toMatchObject({ key: 'saved-key' });
+  });
+
+  test('nothing is sent if the payment cannot be saved again', async () => {
+    const { sent, user } = pay();
+    await passwordHeading();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await enter(user, mockUser.password);
+
+    expect(await screen.findByText(/we haven't sent it/)).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a wrong password can be corrected', async () => {
+    const { sent, user } = pay();
+    await enter(user, 'wrong');
+
+    expect(await screen.findByText("That password isn't right. Try again.")).toBeVisible();
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(sent).toHaveLength(1);
+    await enter(user, mockUser.password);
+    await sentHeading();
+  });
+
+  test('choosing not to send leaves nothing behind', async () => {
+    const { sent, user } = pay();
+    await user.click(await screen.findByRole('button', { name: "Don't send" }));
+
+    expect(await screen.findByLabelText('Amount')).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  test('logging out does not warn, because nothing was sent', async () => {
+    const { user } = pay();
+    await passwordHeading();
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByText("You've logged out.")).toBeVisible();
+  });
+
+  test.each([
+    ['too many attempts', () => problem(429, 'too_many_attempts'), 'Too many attempts. Wait a few minutes and try again.'],
+    ['no reply', noReply, "We couldn't reach the bank to check your password. Try again."],
+  ])('%s is explained', async (_, reply, message) => {
+    const { sent, user } = pay(http.post('/api/sessions/current/reauthentication', reply));
+    await enter(user, mockUser.password);
+
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a session that has ended leads to the login page', async () => {
+    const { user } = pay(
+      http.post('/api/sessions/current/reauthentication', () => new HttpResponse(null, { status: 401 })),
+    );
+    await enter(user, mockUser.password);
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeVisible();
+  });
 });
