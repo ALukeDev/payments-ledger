@@ -6,6 +6,6 @@ CREATE TABLE reconciliation_boundary (
 INSERT INTO reconciliation_boundary (entry_id) VALUES ('00000000-0000-0000-0000-000000000000');
 
 CREATE TABLE reconciliation_checkpoints (
-    account_id uuid   PRIMARY KEY REFERENCES accounts (id),
+    account_id uuid   PRIMARY KEY,
     balance    bigint NOT NULL
 );
