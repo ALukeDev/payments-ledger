@@ -90,7 +90,7 @@ flowchart LR
 
 **Ledger service.** Accounts and transfers stay in one service because moving money depends on a single database transaction. Login is a separate module inside this service.
 
-**Outbox relay.** Reads unpublished rows from the outbox and publishes them to Kafka. It runs inside the ledger service, with one active instance at a time.
+**Outbox relay.** Reads unpublished rows from the outbox and publishes them to Kafka. It runs inside the ledger service, with one instance publishing at a time.
 
 **Notifications service.** Has its own database and no direct access to the ledger's. It can be slow or unavailable without affecting payments.
 
@@ -108,7 +108,7 @@ Each package owns its tables and keeps its classes package-private. Another pack
 | `passwordreset` | Reset links and changing a forgotten password |
 | `email` | The emails the service sends, and sending them |
 | `security` | Shared pieces: secret tokens, link storage, rate limits and the security event log |
-| `outbox` | Events waiting to be published |
+| `outbox` | Events waiting to be published, and the relay that sends them to Kafka |
 | `password` | Password rules, hashing and the breach check |
 | `database` | Helpers shared by repositories, such as storing times in UTC |
 | `web` | Request filters, such as the reply when the database is down |
@@ -294,13 +294,33 @@ Consumers ignore fields they do not know. New fields are therefore safe to add. 
 
 ### Publishing
 
+Every second, each instance of the ledger service runs the relay:
+
+1. Try to take a Postgres advisory lock. If another instance holds it, stop.
+2. Read up to 500 unpublished events, oldest first.
+3. Send them to the `ledger.transfers` topic and wait for Kafka to confirm each one.
+4. Set `published_at` on the confirmed events and commit, which releases the lock.
+5. If the batch was full, start again straight away.
+
 
 - **Delivery** is at least once. The relay may publish an event twice if it stops before recording success.
 - **Duplicates** are handled by consumers, which store processed event IDs and skip repeats.
 - **Finding unpublished events** relies on `published_at` being empty, not on remembering the last event ID. IDs are assigned on insert, but a row only becomes visible on commit. A transfer that commits late would have a lower ID than one already published, and a relay that only looked past the last ID would never send it.
 - **Ordering** uses the transfer ID as the Kafka message key, so events for one transfer stay in order. An account ID would not work as well: a transfer has two accounts and a message has one key, and a busy account would overload one partition.
-- **Failures** are retried with a growing delay, then moved to a dead-letter topic with an alert.
-- **Personal data** is left out of events, which carry IDs, amounts and statuses only.
+- **One event per key at a time.** If a batch holds two events for the same transfer, only the first is sent. The second waits until the first is recorded as published, so a failed send cannot put them out of order.
+- **One bad event** that Kafka refuses, for example because it is too large, holds back only its own transfer. Others in the batch are still published.
+- **Kafka outages** end the run after 5 to 15 seconds. The next run tries again, and nothing is lost.
+- **Consumer failures** are retried with a growing delay, then moved to a dead-letter topic with an alert.
+- **Personal data** is left out of events, which carry IDs, amounts and statuses only. Event contents are not logged when a send fails.
+- **Published events** are deleted after 7 days.
+
+The `event_id` and `event_type` headers identify each message, so a consumer can skip a duplicate without reading the body.
+
+**Why an advisory lock.** Locking rows with `SKIP LOCKED` would let instances publish in parallel, but two of them could then send events for one transfer out of order. The lock belongs to the transaction, so Postgres releases it if the instance dies. The cost is one database connection held while waiting for Kafka, for up to 15 seconds in an outage.
+
+**Why a fixed rate.** All jobs with a fixed delay share one thread, so a slow reconciliation would stop events being published, and a Kafka outage would hold up every other job. Fixed-rate runs each get their own thread. They can overlap, and the lock makes the extra run stop.
+
+**Topic.** Locally, Kafka creates the topic on first use with 6 partitions. In production it would be created in advance, with 3 replicas. Changing the number of partitions later moves keys between partitions, so order is not guaranteed across the change.
 
 ## 8. Security
 
@@ -430,6 +450,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
+| Events published and failed | Shows events that Kafka keeps refusing |
 | Kafka consumer lag | Shows notifications falling behind |
 | Reconciliation differences | Any value above zero is an incident |
 | Lock wait time and deadlocks | Shows contention on busy accounts |
@@ -464,6 +485,8 @@ Liveness and readiness report on the instance itself and leave out shared depend
 **Separate accounts and transfers services.** Rejected. Moving money would span two databases and need a saga, with no scaling need to justify it.
 
 **Publishing to Kafka directly from the transfer code.** Rejected. A crash between the commit and the publish would lose the event.
+
+**Debezium reading the Postgres log instead of a relay.** Rejected for now. It publishes sooner and does not poll, but it is another system to run and monitor. A one-second delay is well within the 60-second target.
 
 **SNS and SQS instead of Kafka.** A reasonable option, and simpler to operate at this scale. Kafka was chosen for replay and independent consumers, and to build experience with it. Throughput alone would not justify it.
 
