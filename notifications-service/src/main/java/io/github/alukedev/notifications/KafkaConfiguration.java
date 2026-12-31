@@ -1,5 +1,6 @@
 package io.github.alukedev.notifications;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +24,7 @@ class KafkaConfiguration {
     @Bean
     DefaultErrorHandler errorHandler(
             KafkaOperations<Object, Object> kafka, NotificationsProperties properties, MeterRegistry meters) {
+        Counter deadLettered = meters.counter("notifications.events", "outcome", "dead_lettered");
         var deadLetters = new DeadLetterPublishingRecoverer(kafka);
         ExponentialBackOff limited = backOff(properties.retry());
         limited.setMaxAttempts(properties.retry().retries());
@@ -30,7 +32,7 @@ class KafkaConfiguration {
 
         var handler = new DefaultErrorHandler((message, exception) -> {
             deadLetters.accept(message, exception);
-            meters.counter("notifications.events", "outcome", "dead_lettered").increment();
+            deadLettered.increment();
             log.atError()
                     .addKeyValue("transfer_id", message.key())
                     .log("Event moved to the dead-letter topic: {}",
