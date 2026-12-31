@@ -37,6 +37,8 @@ ledger:
     key-lifetime: 24h
   reconciliation:
     interval: 10m
+  internal-access:
+    token-hashes: []
   outbox:
     topic: ledger.transfers
     relay-interval: 1s
