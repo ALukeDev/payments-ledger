@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { GetResponse, PostBody } from '../api/client';
+import type { components } from '../api/schema';
 import { problem } from './contract';
 
 export const mockTokens = {
@@ -17,11 +18,14 @@ export const mockUser = {
   password: 'correct horse battery staple',
 } as const;
 
+export const lostReplyAmount = 1313;
+
 export const lostReplyAccountName = 'Lost reply';
 
 export const rateLimitedEmail = 'busy@example.com';
 
 type Account = GetResponse<'/accounts'>[number];
+type Transfer = components['schemas']['Transfer'];
 type Entry = GetResponse<'/accounts/{id}/entries'>['entries'][number];
 
 const csrfToken = 'mock-csrf-token';
@@ -65,6 +69,9 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
   const usedResetTokens = new Set<string>([mockTokens.used]);
   let session = loggedIn;
   let accounts = [...initialAccounts];
+  const history = new Map<string, Entry[]>([[mockAccounts[0]!.id, mockEntries]]);
+  const usedKeys = new Map<string, { request: string; reply: () => Response }>();
+  let transfers = mockEntries.length;
   let currentPassword: string = mockUser.password;
 
   return [
@@ -158,7 +165,7 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
       if ((before !== null && !uuid.test(before)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
         return new HttpResponse(null, { status: 400 });
       }
-      const all = found.id === mockAccounts[0]?.id ? mockEntries : [];
+      const all = history.get(found.id) ?? [];
       const older = all.filter((entry) => before === null || entry.id < before);
       const entries = older.slice(0, limit);
       return HttpResponse.json<GetResponse<'/accounts/{id}/entries'>>(
@@ -184,9 +191,59 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
       return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/accounts/${account.id}` } });
     }),
 
+    http.post<never, PostBody<'/transfers'>>('/api/transfers', async ({ request }) => {
+      const refused = refuseChange(request);
+      if (refused) {
+        return refused;
+      }
+      const key = request.headers.get('Idempotency-Key');
+      const body = await request.json();
+      const { fromAccountId, toAccountId, amount, currency } = body;
+      if (!key || key.length > 255 || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      if (!uuid.test(fromAccountId) || !uuid.test(toAccountId) || currency !== 'GBP') {
+        return new HttpResponse(null, { status: 400 });
+      }
+      if (fromAccountId === toAccountId) {
+        return problem(400, 'same_account');
+      }
+      const used = usedKeys.get(key);
+      if (used) {
+        return used.request === JSON.stringify(body) ? used.reply() : problem(422, 'idempotency_key_reused');
+      }
+      const from = accounts.find((account) => account.id === fromAccountId);
+      const to = accounts.find((account) => account.id === toAccountId);
+      if (!from || !to) {
+        return problem(404, 'account_not_found');
+      }
+      if (from.balance < amount) {
+        const reply = () => problem(422, 'insufficient_funds');
+        usedKeys.set(key, { request: JSON.stringify(body), reply });
+        return reply();
+      }
+      transfers += 1;
+      addEntry(from.id, -amount);
+      addEntry(to.id, amount);
+      const transfer = { id: crypto.randomUUID(), ...body, createdAt: new Date().toISOString() };
+      const reply = () => HttpResponse.json<Transfer>(transfer, { status: 201 });
+      usedKeys.set(key, { request: JSON.stringify(body), reply });
+      return amount === lostReplyAmount ? HttpResponse.error() : reply();
+    }),
+
     http.delete('/api/sessions/current', ({ request }) => endSession(request)),
     http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
+
+  function addEntry(accountId: string, amount: number) {
+    accounts = accounts.map((account) =>
+      account.id === accountId
+        ? { ...account, balance: account.balance + amount, availableBalance: account.availableBalance + amount }
+        : account,
+    );
+    const entry = { ...mockEntry(transfers, 'payment', amount), createdAt: new Date().toISOString() };
+    history.set(accountId, [entry, ...(history.get(accountId) ?? [])]);
+  }
 
   function findAccount(id: string) {
     if (!session) {

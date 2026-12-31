@@ -89,7 +89,12 @@
     "greeting": "Logged in as {{name}}",
     "logOut": "Log out",
     "logOutEverywhere": "Log out on every device",
-    "logOutFailed": "We couldn't log you out, so you are still logged in. Try again."
+    "logOutFailed": "We couldn't log you out, so you are still logged in. Try again.",
+    "paymentWaiting": "We're still checking a payment.",
+    "checkPayment": "Check it now",
+    "paymentUnresolved": "We don't know yet whether your last payment was sent. If you log out, we'll stop checking. Your history will show whether it was sent.",
+    "logOutAnyway": "Log out anyway",
+    "stay": "Stay logged in"
   },
   "accounts": {
     "title": "Your accounts",
@@ -99,7 +104,8 @@
     "opened": "{{name}} is open.",
     "unavailable": "We couldn't load your accounts. Check your connection and try again.",
     "outOfDate": "We couldn't refresh your accounts, so these balances may be out of date.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "moveMoney": "Move money"
   },
   "account": {
     "title": "Your account",
@@ -122,6 +128,45 @@
     "paymentSent": "Payment sent",
     "paymentReceived": "Payment received",
     "other": "Other"
+  },
+  "moveMoney": {
+    "title": "Move money between your accounts",
+    "from": "From",
+    "to": "To",
+    "choose": "Choose an account",
+    "accountOption": "{{name}} ({{balance}})",
+    "amount": "Amount",
+    "amountHint": "In pounds, such as 25 or 25.50.",
+    "amountProblems": {
+      "invalid": "Enter an amount in pounds, such as 25 or 25.50.",
+      "zero": "Enter an amount of at least £0.01.",
+      "tooLarge": "The most you can move at once is £1,000,000."
+    },
+    "continue": "Continue",
+    "confirmTitle": "Check the details",
+    "confirm": "Move {{amount}} from {{from}} to {{to}}.",
+    "send": "Move money",
+    "change": "Change",
+    "notSaved": "Your browser couldn't save this payment, so we haven't sent it. Close some tabs, then try again.",
+    "needTwoAccounts": "You need two accounts to move money between them."
+  },
+  "payment": {
+    "sendingTitle": "Moving your money",
+    "sending": "Moving {{amount}} from {{from}} to {{to}}…",
+    "checkingTitle": "Checking your payment",
+    "checking": "We haven't heard back from the bank, so we're checking your payment of {{amount}} from {{from}} to {{to}}. You don't need to send it again.",
+    "paused": "We still don't know whether {{amount}} moved from {{from}} to {{to}}. Checking again can't send it twice.",
+    "checkAgain": "Check again",
+    "sentTitle": "Your money has moved",
+    "sent": "{{amount}} moved from {{from}} to {{to}}.",
+    "rejectedTitle": "Your money hasn't moved",
+    "insufficientFunds": "There isn't enough money in {{from}}.",
+    "rejected": "The bank didn't accept this payment. Check the details, then try again.",
+    "startAgain": "Start again",
+    "cannotTellTitle": "We can't tell whether this payment was sent",
+    "cannotTell": "Check the history of {{from}} for a payment of {{amount}} before you send it again.",
+    "checkHistory": "Check the history of {{from}}",
+    "backToAccounts": "Back to your accounts"
   },
   "openAccount": {
     "title": "Open an account",

@@ -20,6 +20,10 @@ type PostPath = {
 
 export type PostBody<P extends PostPath> = JsonBody<paths[P]['post']>;
 
+type PostOptions<P extends PostPath> = paths[P]['post'] extends { parameters: { header: infer Headers } }
+  ? [options: { headers: Headers & Record<string, string>; timeout?: number }]
+  : [options?: { headers?: never; timeout?: number }];
+
 type GetPath = {
   [P in keyof paths]: paths[P]['get'] extends { responses: { 200: unknown } } ? P : never;
 }[keyof paths];
@@ -44,11 +48,16 @@ export type GetResponse<P extends GetPath> = paths[P]['get'] extends {
   ? Body
   : never;
 
-export function post<P extends PostPath>(path: P, body: PostBody<P>): Promise<ApiResult<void>> {
+export function post<P extends PostPath>(
+  path: P,
+  body: PostBody<P>,
+  ...[options]: PostOptions<P>
+): Promise<ApiResult<void>> {
   return send(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    headers: { 'Content-Type': 'application/json', ...csrfHeader(), ...options?.headers },
     body: JSON.stringify(body),
+    signal: options?.timeout ? AbortSignal.timeout(options.timeout) : null,
   });
 }
 
@@ -86,7 +95,7 @@ async function send<T = void>(
   try {
     response = await fetch(`/api${path}`, { ...init, credentials: 'same-origin' });
   } catch (error) {
-    if (init.signal?.aborted) {
+    if (init.signal?.aborted && (init.signal.reason as Error).name !== 'TimeoutError') {
       throw error;
     }
     return { kind: 'no-reply' };

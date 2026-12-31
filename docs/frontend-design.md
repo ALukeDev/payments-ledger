@@ -223,7 +223,15 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 
 **Retry limit.** The backend deletes idempotency keys after 24 hours. Retrying after that could pay twice, for example when a laptop wakes after a weekend. The creation time is saved with the payment, and the front end stops retrying after 12 hours. It then sends the user to their history to check.
 
-**What counts as a definite answer.** `401`, `403` and `429` do not say what happened to the payment, so it is kept.
+**What counts as a definite answer.** `401`, `403` and `429` do not say what happened to the payment, so it is kept. Not having enough money is always definite, because the backend stores that answer against the key. Any other rejection is definite only on the first attempt. After a lost reply, a rejection may be about the repeat and not the payment, so the page says it cannot tell and sends the user to their history.
+
+**Timing.** An attempt with no reply after 15 seconds counts as no answer. Repeats wait 1, 2, 4, 8 and 15 seconds, then stop until the user asks to check again. Asking again uses the same key.
+
+**If the payment cannot be saved,** for example because the browser's storage is full, it is not sent. A refresh would otherwise lose the only record of the key.
+
+**Amounts** are read as text and turned into pence without decimal arithmetic. Anything with more than two decimal places is refused, not rounded.
+
+**Who can be paid.** The first version moves money between the user's own accounts, chosen from a list. Paying other people needs a way to find them and a step-up prompt.
 
 ## 5. API contract
 
@@ -380,7 +388,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 |---|---|---|
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
-| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts built, payments in progress, step-up needed |
+| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts and payments between own accounts built. Paying other people and step-up needed |
 | 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |

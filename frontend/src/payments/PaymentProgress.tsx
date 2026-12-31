@@ -1,0 +1,133 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { formatMoney } from '../money';
+import { Outcome } from '../pages/Outcome';
+import { accountsKey } from '../queries';
+import { forgetPayment, type PendingPayment } from './pendingPayment';
+import { sendPayment, type Answer } from './sendPayment';
+
+const retryDelays = [1_000, 2_000, 4_000, 8_000, 15_000];
+
+type Progress = 'sending' | 'checking' | 'paused' | Exclude<Answer, 'unknown' | 'logged-out'>;
+
+type Props = {
+  payment: PendingPayment;
+  resumed: boolean;
+  onStartAgain: () => void;
+};
+
+export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [progress, setProgress] = useState<Progress>(resumed ? 'checking' : 'sending');
+  const [round, setRound] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+
+  useEffect(() => {
+    let watching = true;
+    let timer = setTimeout(() => void attempt(0), 0);
+
+    async function attempt(attempts: number) {
+      const answer = await sendPayment(payment, resumed || round > 0 || attempts > 0);
+      if (!watching) {
+        return;
+      }
+      if (answer === 'logged-out') {
+        await navigate('/login', { replace: true });
+      } else if (answer === 'unknown') {
+        const delay = retryDelays[attempts];
+        setProgress(delay === undefined ? 'paused' : 'checking');
+        if (delay !== undefined) {
+          timer = setTimeout(() => void attempt(attempts + 1), delay);
+        }
+      } else {
+        if (answer !== 'cannot-tell') {
+          forgetPayment();
+        }
+        setProgress(answer);
+        void queryClient.resetQueries({ queryKey: accountsKey });
+      }
+    }
+
+    return () => {
+      watching = false;
+      clearTimeout(timer);
+    };
+  }, [payment, resumed, round, navigate, queryClient]);
+
+  const names = {
+    amount: formatMoney(payment.body.amount, payment.body.currency, i18n.language),
+    from: payment.fromName,
+    to: payment.toName,
+  };
+
+  if (progress === 'sent') {
+    return (
+      <Outcome title={t('payment.sentTitle')} tone="success">
+        <p>{t('payment.sent', names)}</p>
+        <p className="actions">
+          <Link className="button" to="/">
+            {t('payment.backToAccounts')}
+          </Link>
+        </p>
+      </Outcome>
+    );
+  }
+  if (progress === 'insufficient-funds' || progress === 'rejected') {
+    return (
+      <Outcome title={t('payment.rejectedTitle')} tone="error">
+        <p>{progress === 'rejected' ? t('payment.rejected') : t('payment.insufficientFunds', names)}</p>
+        <p className="actions">
+          <button type="button" onClick={onStartAgain}>
+            {t('payment.startAgain')}
+          </button>
+          <Link to="/">{t('payment.backToAccounts')}</Link>
+        </p>
+      </Outcome>
+    );
+  }
+  if (progress === 'cannot-tell') {
+    return (
+      <Outcome title={t('payment.cannotTellTitle')} tone="error">
+        <p>{t('payment.cannotTell', names)}</p>
+        <p className="actions">
+          <Link className="button" to={`/accounts/${payment.body.fromAccountId}`} onClick={forgetPayment}>
+            {t('payment.checkHistory', names)}
+          </Link>
+        </p>
+      </Outcome>
+    );
+  }
+
+  return (
+    <>
+      <h1 ref={heading} tabIndex={-1}>
+        {progress === 'sending' ? t('payment.sendingTitle') : t('payment.checkingTitle')}
+      </h1>
+      <div role="status">
+        <p className="message">
+          {progress === 'sending' && t('payment.sending', names)}
+          {progress === 'checking' && t('payment.checking', names)}
+          {progress === 'paused' && t('payment.paused', names)}
+        </p>
+      </div>
+      {progress === 'paused' && (
+        <p className="actions">
+          <button
+            type="button"
+            onClick={() => {
+              setProgress('checking');
+              setRound(round + 1);
+            }}
+          >
+            {t('payment.checkAgain')}
+          </button>
+        </p>
+      )}
+    </>
+  );
+}

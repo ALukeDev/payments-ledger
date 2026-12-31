@@ -7,6 +7,7 @@ import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
 import { ErrorPage } from './pages/ErrorPage';
 import { Layout } from './pages/Layout';
 import { LogInPage } from './pages/LogInPage';
+import { MoveMoneyPage } from './pages/MoveMoneyPage';
 import { OpenAccountPage } from './pages/OpenAccountPage';
 import { RequestLinkPage } from './pages/RequestLinkPage';
 import { RequestPasswordResetPage } from './pages/RequestPasswordResetPage';
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <AccountsPage /> },
+          { path: 'move-money', element: <MoveMoneyPage /> },
           { path: 'accounts/new', element: <OpenAccountPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
         ],
