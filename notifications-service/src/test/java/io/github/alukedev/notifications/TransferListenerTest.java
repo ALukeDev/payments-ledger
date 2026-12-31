@@ -36,6 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class TransferListenerTest {
 
     private static final String TOPIC = "ledger.transfers";
+    private static final String TRACE_PARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
     private static final Instant COMPLETED_AT = Instant.parse("2026-12-31T12:00:00Z");
 
     @Autowired
@@ -64,6 +65,7 @@ class TransferListenerTest {
             assertThat(notification.amount()).isEqualTo(5_000);
             assertThat(notification.currency()).isEqualTo("GBP");
             assertThat(notification.completedAt()).isEqualTo(COMPLETED_AT);
+            assertThat(notification.traceParent()).isEqualTo(TRACE_PARENT);
         });
     }
 
@@ -83,9 +85,9 @@ class TransferListenerTest {
     void databaseRefusesSecondNotificationForSameEvent() {
         UUID eventId = UUID.randomUUID();
         var transfer = new TransferCompleted(transferId, "payment", recipient, 5_000, "GBP", COMPLETED_AT);
-        notifications.save(new Notification(eventId, transfer, Instant.now()));
+        notifications.save(new Notification(eventId, transfer, null, Instant.now()));
 
-        assertThatThrownBy(() -> notifications.save(new Notification(eventId, transfer, Instant.now())))
+        assertThatThrownBy(() -> notifications.save(new Notification(eventId, transfer, null, Instant.now())))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -140,6 +142,7 @@ class TransferListenerTest {
         var message = new ProducerRecord<>(TOPIC, transferId.toString(), payload);
         message.headers().add("event_id", eventId.toString().getBytes(UTF_8));
         message.headers().add("event_type", type.getBytes(UTF_8));
+        message.headers().add("traceparent", TRACE_PARENT.getBytes(UTF_8));
         producer.send(message).join();
     }
 

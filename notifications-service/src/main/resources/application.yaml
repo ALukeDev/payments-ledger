@@ -12,6 +12,8 @@ spring:
     consumer:
       group-id: notifications
       auto-offset-reset: earliest
+    listener:
+      observation-enabled: true
   mail:
     properties:
       "[mail.smtp.connectiontimeout]": 5000
