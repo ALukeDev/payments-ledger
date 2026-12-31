@@ -79,6 +79,7 @@ class TransferListenerTest {
         awaitEverythingSentSoFar();
 
         assertThat(notificationsFor(recipient)).hasSize(1);
+        assertThat(deadLetters()).isEmpty();
     }
 
     @Test
