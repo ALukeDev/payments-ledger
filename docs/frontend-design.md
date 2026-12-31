@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | Andrew Luke |
 | **Status** | Draft |
-| **Last updated** | 2026-12-20 |
+| **Last updated** | 2026-12-31 |
 
 ## 1. Summary
 
@@ -153,6 +153,28 @@ The page reached from the emailed link asks for a name and password. The link's 
 
 The last row matters because the first attempt may have worked with only its reply lost. The link works once, so trying again cannot create a second account. The page cannot offer to resend a link itself, because it knows the token and not the email address.
 
+### Asking for a link
+
+The service accepts a request without saying whether an email was sent. It sends nothing if a link was requested in the last minute, or if a reset was requested for an address with no account. The pages therefore say where to look and never that an email was sent. The reset page says "if" the address has an account, and suggests waiting a minute before asking again.
+
+### Password reset
+
+The login page links to a page that asks for an email address. The page reached from the emailed link asks only for a new password. It reads and removes the token in the same way as sign-up.
+
+| Reply | Clear | Message |
+|---|---|---|
+| Success | Password and link | The password has changed and every device has been logged out. Log in with the new password |
+| `password_breached` | Password | The password has appeared in a data breach. Focus moves to the password |
+| `password_reset_link_invalid` | Password and link | The link has expired or been used, with options to request a new one or log in |
+| No reply | Nothing | The password may not have changed. Try again |
+| `password_reset_link_invalid` after no reply | Password and link | The password may already have changed. Try the new password entered first, or request a new link |
+
+In the last row, the first attempt may have worked, or it may have failed and the link has since expired or been replaced. The page cannot tell which, so it offers a next step for both. It names the password entered first because the field can be edited between attempts, and a later password was never accepted.
+
+The field stays editable after no reply. The user may have noticed a mistake, and if the first attempt failed, the corrected password is the right one to send.
+
+Sign-up and reset share the code that reads the token and the password field. Each page handles its own replies, because the same reply means something different on each.
+
 ## 4. Sending a payment safely
 
 The browser creates the idempotency key. **A key belongs to one intended payment, not to a page visit.**
@@ -209,7 +231,7 @@ Tabs opened before a release keep running the old front end. Breaking changes ar
 | A script that gets in and sends money | Step-up authentication, transfer limits and payment alerts |
 | Another site sending requests as the user | `SameSite=Strict` cookie and CSRF token, both already in the ledger service |
 | Someone using an unlocked device | Inactivity limit and step-up authentication |
-| Sign-up token left in browser history | Removed from the address bar as soon as it is read |
+| Sign-up or reset token left in browser history | Removed from the address bar as soon as it is read |
 
 `HttpOnly` stops a script reading the session cookie. It does not stop a script in the page making requests with it, which is why the second row matters.
 
@@ -318,7 +340,7 @@ TanStack Query's automatic retries are not used for payments, which follow secti
 | Step | Outcome | Backend |
 |---|---|---|
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
-| 2. Login | Log in, log out and log out everywhere | Already built |
+| 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
 | 3. The book | Accounts, history, safe payments and step-up prompt | Accounts built, payments in progress, step-up needed |
 | 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |

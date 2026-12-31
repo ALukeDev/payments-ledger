@@ -1,21 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
+import { useLinkToken } from '../linkToken';
+import { NewPasswordField } from './NewPasswordField';
 import { Outcome } from './Outcome';
 
 type Status = 'editing' | 'submitting' | 'created' | 'link-invalid' | 'maybe-created';
 
-function tokenFromHash(hash: string): string | null {
-  return new URLSearchParams(hash.slice(1)).get('token') || null;
-}
-
 export function CompleteRegistrationPage() {
   const { t } = useTranslation();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [token, setToken] = useState(() => tokenFromHash(location.hash));
+  const token = useLinkToken();
+  if (token === null) {
+    return <LinkProblem title={t('completeRegistration.missingTitle')} body={t('completeRegistration.missing')} />;
+  }
+  return <CompleteRegistration key={token} token={token} />;
+}
+
+function CompleteRegistration({ token }: { token: string }) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Status>('editing');
@@ -23,25 +27,8 @@ export function CompleteRegistrationPage() {
   const hadNoReply = useRef(false);
   const passwordInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const linkToken = tokenFromHash(location.hash);
-    if (linkToken !== null && linkToken !== token) {
-      setToken(linkToken);
-      setStatus('editing');
-      setError('');
-      setPassword('');
-      hadNoReply.current = false;
-    }
-    if (location.hash) {
-      void navigate({ pathname: location.pathname, search: location.search }, { replace: true });
-    }
-  }, [location, navigate, token]);
-
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (token === null) {
-      return;
-    }
     setStatus('submitting');
     setError('');
     const result = await post('/registrations/complete', { token, name, password });
@@ -70,9 +57,6 @@ export function CompleteRegistrationPage() {
     }
   }
 
-  if (token === null) {
-    return <LinkProblem title={t('completeRegistration.missingTitle')} body={t('completeRegistration.missing')} />;
-  }
   if (status === 'link-invalid') {
     return (
       <LinkProblem title={t('completeRegistration.linkInvalidTitle')} body={t('completeRegistration.linkInvalid')} />
@@ -119,24 +103,12 @@ export function CompleteRegistrationPage() {
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <div>
-          <label htmlFor="password">{t('completeRegistration.password')}</label>
-          <span className="hint" id="password-hint">
-            {t('completeRegistration.passwordHint')}
-          </span>
-          <input
-            id="password"
-            ref={passwordInput}
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={15}
-            maxLength={128}
-            aria-describedby="password-hint"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </div>
+        <NewPasswordField
+          ref={passwordInput}
+          label={t('completeRegistration.password')}
+          value={password}
+          onChange={setPassword}
+        />
         <div role="status">{error && <p className="message" data-tone="error">{error}</p>}</div>
         <button type="submit" disabled={submitting}>
           {submitting ? t('completeRegistration.submitting') : t('completeRegistration.submit')}

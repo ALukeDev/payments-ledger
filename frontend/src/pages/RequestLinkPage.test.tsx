@@ -17,7 +17,7 @@ test('tells the user to check their email', async () => {
   await requestLink(user);
 
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toHaveFocus();
-  expect(screen.getByText(/ada@example.com/)).toBeVisible();
+  expect(screen.getByText('Check your inbox at ada@example.com for a link to continue.')).toBeVisible();
 });
 
 test('asks the user to wait after too many attempts', async () => {
