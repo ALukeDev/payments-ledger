@@ -1,0 +1,63 @@
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router';
+import { formatMoney } from '../money';
+import { useAccounts, type Account } from '../queries';
+
+export type AccountsState = { opened?: string } | null;
+
+export function AccountsPage() {
+  const { t } = useTranslation();
+  const opened = (useLocation().state as AccountsState)?.opened;
+  const { data: accounts, isError, isFetching, refetch } = useAccounts();
+
+  return (
+    <>
+      <h1>{t('accounts.title')}</h1>
+      <div role="status">
+        {opened && (
+          <p className="message" data-tone="success">
+            {t('accounts.opened', { name: opened })}
+          </p>
+        )}
+        {!accounts && !isError && <p>{t('accounts.loading')}</p>}
+        {isError && (
+          <p className="message" data-tone="error">
+            {accounts ? t('accounts.outOfDate') : t('accounts.unavailable')}
+          </p>
+        )}
+      </div>
+      {isError && (
+        <p>
+          <button type="button" disabled={isFetching} onClick={() => void refetch()}>
+            {t('accounts.retry')}
+          </button>
+        </p>
+      )}
+      {accounts && <AccountList accounts={accounts} />}
+      {accounts && (
+        <p>
+          <Link className="button" to="/accounts/new">
+            {t('accounts.open')}
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+function AccountList({ accounts }: { accounts: Account[] }) {
+  const { t, i18n } = useTranslation();
+  if (accounts.length === 0) {
+    return <p>{t('accounts.none')}</p>;
+  }
+  return (
+    <ul className="accounts">
+      {accounts.map((account) => (
+        <li key={account.id}>
+          <span>{account.name}</span>
+          <span className="amount">{formatMoney(account.balance, account.currency, i18n.language)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
