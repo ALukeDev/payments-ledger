@@ -479,7 +479,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
 | Events published and failed | Shows events that Kafka keeps refusing |
 | Events moved to the dead-letter topic | Any value above zero needs a person to look |
-| Kafka consumer lag | Shows notifications falling behind |
+| Kafka consumer lag | Shows notifications falling behind. The consumer reports its own lag, so this stops when the service does. In production it would be read from Kafka instead |
 | Reconciliation differences | Any value above zero is an incident |
 | Lock wait time and deadlocks | Shows contention on busy accounts |
 | Age of oldest pending external transfer | Shows payments needing attention |
