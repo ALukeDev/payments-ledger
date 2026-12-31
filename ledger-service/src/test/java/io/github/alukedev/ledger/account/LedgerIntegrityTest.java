@@ -155,6 +155,16 @@ class LedgerIntegrityTest {
     }
 
     @Test
+    void depositWritesEvent() {
+        assertThat(jdbc.sql("""
+                        SELECT payload->>'transferType' FROM outbox
+                        WHERE event_type = 'transfer.completed' AND payload->>'toAccountId' = :account
+                        """)
+                .param("account", account.toString())
+                .query(String.class).list()).containsExactly("test_deposit");
+    }
+
+    @Test
     void depositsDoNotLockTheFundingAccount() throws Exception {
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
