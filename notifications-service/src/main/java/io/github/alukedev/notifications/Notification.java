@@ -6,6 +6,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.UuidGenerator;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "notifications")
@@ -22,6 +23,9 @@ class Notification {
     private String currency;
     private Instant completedAt;
     private Instant createdAt;
+    private @Nullable Instant sentAt;
+    private @Nullable Instant nextAttemptAt;
+    private int attempts;
 
     protected Notification() {
     }
@@ -34,6 +38,25 @@ class Notification {
         this.currency = transfer.currency();
         this.completedAt = transfer.completedAt();
         this.createdAt = now;
+        this.nextAttemptAt = now;
+    }
+
+    void startAttempt(Instant retryAt) {
+        attempts++;
+        nextAttemptAt = retryAt;
+    }
+
+    void markSent(Instant now) {
+        sentAt = now;
+        nextAttemptAt = null;
+    }
+
+    void giveUp() {
+        nextAttemptAt = null;
+    }
+
+    UUID id() {
+        return id;
     }
 
     UUID accountId() {
@@ -54,5 +77,21 @@ class Notification {
 
     Instant completedAt() {
         return completedAt;
+    }
+
+    Instant createdAt() {
+        return createdAt;
+    }
+
+    @Nullable Instant sentAt() {
+        return sentAt;
+    }
+
+    @Nullable Instant nextAttemptAt() {
+        return nextAttemptAt;
+    }
+
+    int attempts() {
+        return attempts;
     }
 }
