@@ -109,7 +109,7 @@ Each package owns its tables and keeps its classes package-private. Another pack
 | `login` | Sessions, trusted devices, login limits and `SignOut` |
 | `passwordreset` | Reset links and changing a forgotten password |
 | `email` | The emails the service sends, and sending them |
-| `security` | Shared pieces: secret tokens, link storage, rate limits and the security event log |
+| `security` | Shared pieces: secret tokens, link storage, rate limits, the security event log and access for other services |
 | `outbox` | Events waiting to be published, and the relay that sends them to Kafka |
 | `password` | Password rules, hashing and the breach check |
 | `database` | Helpers shared by repositories, such as storing times in UTC |
@@ -270,6 +270,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `GET /accounts/{id}` | View balance |
 | `GET /accounts/{id}/entries` | View history, with cursor pagination |
 | `GET /transfers/{id}` | View transfer status |
+| `GET /internal/accounts/{id}/contact` | Email address of an account's owner, for other services only |
 | `GET /admin/audit/transfers` | Audit view, administrators only |
 
 ## 7. Events
@@ -346,7 +347,9 @@ The notifications service turns each payment event into a notification for the r
 
 A failing event blocks later ones on its partition, which is why unreadable events are not retried. A database outage is different: every event would fail, so giving up would move them all to the dead-letter topic and someone would have to replay them. Waiting costs nothing, because Kafka keeps the events.
 
-**Sending emails** is not built yet. It depends on open question 2.
+**Email addresses** come from the ledger when an email is about to be sent. They are not in events or in the notifications database, so there is one copy to correct or delete. Copying them from user events was rejected: the services would be fully independent, but personal data would stay in Kafka and in a second database. The cost is that emails wait while the ledger is down.
+
+**Sending emails** is not built yet.
 
 ## 8. Security
 
@@ -409,6 +412,17 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 - Another user's account returns `404`, so callers cannot discover which accounts exist.
 - The audit view requires the administrator role, and each use is logged.
 
+### Calls from other services
+
+`GET /internal/accounts/{id}/contact` gives the notifications service the email address of an account's owner. It is the only endpoint for other services.
+
+- **A shared token.** The caller sends a random secret as a bearer token. The ledger's settings hold only its SHA-256 hash, so reading them does not reveal it. With no hash configured, every request is refused.
+- **Rotation.** Settings can list several hashes, so a new token can be added before the old one is removed.
+- **Kept apart from user sessions.** `/internal` has its own security rules. A session cookie does not work there, and the service token does not work anywhere else. No cookie is read, so there is no CSRF risk to guard against.
+- **Not public.** The load balancer must not forward `/internal`. The token still protects it if that is misconfigured.
+
+A shared token cannot say which service is calling. That is enough for one caller. With several, short-lived tokens from an identity provider or mutual TLS would be the next step.
+
 ### Behind a load balancer
 
 The service runs behind a load balancer that ends TLS. Without care, every request would appear to come from the load balancer, so all users would share one IP address limit and every security event would record the same address.
@@ -438,6 +452,7 @@ Rate limits sit in two layers:
 | Flooding inboxes with sign-up or reset emails | One-minute cooldown per address and 10 requests per IP address an hour on each endpoint |
 | Locking someone out on purpose | Trusted devices skip the account limit |
 | Forged client address to dodge IP address limits | `X-Forwarded-For` is only read from trusted proxies |
+| Service token stolen | Gives read access to email addresses by account ID, and nothing else. Replace it by adding a new hash and removing the old one |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
 
@@ -548,6 +563,5 @@ Liveness and readiness report on the instance itself and leave out shared depend
 ## 15. Open questions
 
 1. How does a sender find a recipient: email, phone number or account number?
-2. How does the notifications service get contact details, given that events exclude personal data?
-3. When should `entries` be partitioned, and by what?
-4. What transfer limits apply per payment and per day?
+2. When should `entries` be partitioned, and by what?
+3. What transfer limits apply per payment and per day?
