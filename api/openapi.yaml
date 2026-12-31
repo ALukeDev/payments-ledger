@@ -681,7 +681,7 @@ components:
 
     Entry:
       type: object
-      required: [id, transferId, type, amount, createdAt]
+      required: [id, transferId, type, amount, payeeName, createdAt]
       properties:
         id:
           type: string
