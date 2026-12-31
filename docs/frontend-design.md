@@ -232,7 +232,18 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 
 **Amounts** are read as text and turned into pence without decimal arithmetic. Anything with more than two decimal places is refused, not rounded.
 
-**Who can be paid.** The first version moves money between the user's own accounts, chosen from a list. Paying other people needs a way to find them. The password prompt for paying someone new is ready.
+**Who can be paid.** There are two pages with the same steps after the form. One moves money between the user's own accounts, chosen from a list. The other pays someone by name, sort code and account number.
+
+1. The page checks the form of the numbers, then asks the backend to find the account and check the name.
+2. The user sees the amount, the numbers and whether the name matches, then confirms.
+3. The payment is sent as above. The backend asks for the password if the user has not paid this account before.
+
+- **A name that does not match** is a clear warning, the button says "Send anyway", and "Change" is the more prominent choice. People use short and former names, so it does not stop the payment.
+- **The name shown is always the one the user typed.** The backend never says what the real one is.
+- **The user's own accounts are refused here** before asking the backend, and the page points to moving money instead.
+- **No reply to the check** says that nothing has been sent, which is certain because the payment has not started.
+
+Each account's page shows its own sort code and account number, so that the user can give them to someone.
 
 ## 5. API contract
 
@@ -388,7 +399,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 |---|---|---|
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
-| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts, payments between own accounts and step-up prompt built. Paying other people needed |
+| 3. The book | Accounts, history, safe payments and step-up prompt | Built. History does not yet say who was paid |
 | 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |

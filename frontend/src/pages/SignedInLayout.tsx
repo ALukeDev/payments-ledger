@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLoaderData, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { del } from '../api/client';
 import type { CurrentUser } from '../auth';
-import { forgetPayment, useHasPendingPayment } from '../payments/pendingPayment';
+import { forgetPayment, usePendingPaymentPage } from '../payments/pendingPayment';
 import { createQueryClient } from '../queries';
 import { tellOtherTabs, useSessionChangedElsewhere } from '../sessionChanges';
 import type { LogInState } from './LogInPage';
@@ -23,11 +23,11 @@ function SignedIn({ user }: { user: CurrentUser }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [logOutToConfirm, setLogOutToConfirm] = useState<'here' | 'everywhere' | null>(null);
-  const paymentUnresolved = useHasPendingPayment(user.id);
-  const onPaymentPage = useLocation().pathname === '/move-money';
+  const unresolvedPaymentPage = usePendingPaymentPage(user.id);
+  const onPaymentPage = useLocation().pathname === unresolvedPaymentPage;
 
   function askToLogOut(where: 'here' | 'everywhere') {
-    if (paymentUnresolved) {
+    if (unresolvedPaymentPage) {
       setLogOutToConfirm(where);
     } else {
       void logOut(where);
@@ -63,9 +63,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
         </div>
         <div role="status">
           {error && <p className="message" data-tone="error">{error}</p>}
-          {paymentUnresolved && logOutToConfirm && <p className="message">{t('signedIn.paymentUnresolved')}</p>}
+          {unresolvedPaymentPage && logOutToConfirm && <p className="message">{t('signedIn.paymentUnresolved')}</p>}
         </div>
-        {paymentUnresolved && logOutToConfirm && (
+        {unresolvedPaymentPage && logOutToConfirm && (
           <div className="actions">
             <button type="button" onClick={() => void logOut(logOutToConfirm)}>
               {t('signedIn.logOutAnyway')}
@@ -75,9 +75,9 @@ function SignedIn({ user }: { user: CurrentUser }) {
             </button>
           </div>
         )}
-        {!onPaymentPage && paymentUnresolved && (
+        {!onPaymentPage && unresolvedPaymentPage && (
           <p className="message">
-            {t('signedIn.paymentWaiting')} <Link to="/move-money">{t('signedIn.checkPayment')}</Link>
+            {t('signedIn.paymentWaiting')} <Link to={unresolvedPaymentPage}>{t('signedIn.checkPayment')}</Link>
           </p>
         )}
       </header>
