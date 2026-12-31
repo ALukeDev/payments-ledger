@@ -36,7 +36,7 @@ groups:
         noDataState: OK
         execErrState: Error
         annotations:
-          summary: "Entries do not sum to zero, or a cached balance is wrong. Treat it as an incident. The ledger's logs name the accounts."
+          summary: "Entries do not sum to zero, a cached balance is wrong, or old entries have changed. Treat it as an incident. The ledger's logs name the accounts."
         data:
           - refId: value
             relativeTimeRange: {from: 600, to: 0}
@@ -44,7 +44,7 @@ groups:
             model:
               refId: value
               instant: true
-              expr: 'max(abs(ledger_reconciliation_unbalanced_amount)) + max(ledger_reconciliation_mismatched_accounts)'
+              expr: 'max(abs(ledger_reconciliation_unbalanced_amount)) + max(ledger_reconciliation_mismatched_accounts) + max(ledger_reconciliation_changed_checkpoints)'
           - refId: over
             datasourceUid: __expr__
             model:

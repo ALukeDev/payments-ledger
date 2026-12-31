@@ -38,6 +38,8 @@ ledger:
     key-lifetime: 24h
   reconciliation:
     interval: 10m
+    checkpoint-age: 1h
+    full-check: "0 0 3 * * *"
   internal-access:
     token-hashes: []
   outbox:
