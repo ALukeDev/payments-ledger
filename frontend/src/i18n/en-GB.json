@@ -105,7 +105,8 @@
     "unavailable": "We couldn't load your accounts. Check your connection and try again.",
     "outOfDate": "We couldn't refresh your accounts, so these balances may be out of date.",
     "retry": "Try again",
-    "moveMoney": "Move money"
+    "moveMoney": "Move money",
+    "paySomeone": "Pay someone"
   },
   "account": {
     "title": "Your account",
@@ -121,7 +122,8 @@
     "loadingOlder": "Loading…",
     "olderUnavailable": "We couldn't load older entries. Try again.",
     "missingTitle": "We couldn't find this account",
-    "missing": "Check the address, or choose one of your accounts."
+    "missing": "Check the address, or choose one of your accounts.",
+    "numbers": "Sort code {{sortCode}}, account number {{accountNumber}}"
   },
   "entryTypes": {
     "testDeposit": "Test deposit",
@@ -131,23 +133,9 @@
   },
   "moveMoney": {
     "title": "Move money between your accounts",
-    "from": "From",
     "to": "To",
-    "choose": "Choose an account",
-    "accountOption": "{{name}} ({{balance}})",
-    "amount": "Amount",
-    "amountHint": "In pounds, such as 25 or 25.50.",
-    "amountProblems": {
-      "invalid": "Enter an amount in pounds, such as 25 or 25.50.",
-      "zero": "Enter an amount of at least £0.01.",
-      "tooLarge": "The most you can move at once is £1,000,000."
-    },
-    "continue": "Continue",
-    "confirmTitle": "Check the details",
     "confirm": "Move {{amount}} from {{from}} to {{to}}.",
     "send": "Move money",
-    "change": "Change",
-    "notSaved": "Your browser couldn't save this payment, so we haven't sent it. Close some tabs, then try again.",
     "needTwoAccounts": "You need two accounts to move money between them."
   },
   "payment": {
@@ -168,7 +156,21 @@
     "checkHistory": "Check the history of {{from}}",
     "backToAccounts": "Back to your accounts",
     "passwordNeeded": "You haven't paid {{to}} before. Nothing has been sent yet. Enter your password to send {{amount}} from {{from}}.",
-    "doNotSend": "Don't send"
+    "doNotSend": "Don't send",
+    "from": "From",
+    "choose": "Choose an account",
+    "accountOption": "{{name}} ({{balance}})",
+    "amount": "Amount",
+    "amountHint": "In pounds, such as 25 or 25.50.",
+    "amountProblems": {
+      "invalid": "Enter an amount in pounds, such as 25 or 25.50.",
+      "zero": "Enter an amount of at least £0.01.",
+      "tooLarge": "The most you can send at once is £1,000,000."
+    },
+    "continue": "Continue",
+    "confirmTitle": "Check the details",
+    "change": "Change",
+    "notSaved": "Your browser couldn't save this payment, so we haven't sent it. Close some tabs, then try again."
   },
   "openAccount": {
     "title": "Open an account",
@@ -194,5 +196,26 @@
     "sending": "Checking your password…",
     "incorrect": "That password isn't right. Try again.",
     "noReply": "We couldn't reach the bank to check your password. Try again."
+  },
+  "paySomeone": {
+    "title": "Pay someone",
+    "name": "Their name",
+    "nameHint": "As it appears on their account.",
+    "sortCode": "Sort code",
+    "sortCodeHint": "6 digits, such as 99-99-99.",
+    "accountNumber": "Account number",
+    "accountNumberHint": "8 digits.",
+    "sortCodeInvalid": "Enter a sort code with 6 digits.",
+    "accountNumberInvalid": "Enter an account number with 8 digits.",
+    "ownAccount": "This is one of your own accounts. Go back to your accounts to move money between them.",
+    "checking": "Checking the details…",
+    "notFound": "We couldn't find an account with this sort code and account number. Check them, then try again.",
+    "noReply": "We couldn't reach the bank to check these details. Nothing has been sent. Try again.",
+    "confirm": "Send {{amount}} from {{from}} to {{to}}, sort code {{sortCode}}, account number {{accountNumber}}.",
+    "nameMatches": "The name matches the account.",
+    "nameDoesNotMatch": "{{name}} is not the name on this account. Check the details with the person you're paying. If you send money to the wrong account, you may not get it back.",
+    "send": "Send money",
+    "sendAnyway": "Send anyway",
+    "needAccount": "You need an account before you can pay someone."
   }
 }

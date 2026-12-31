@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { formatMoney } from '../money';
@@ -26,7 +26,7 @@ export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
   const [progress, setProgress] = useState<Progress>(resumed ? 'checking' : 'sending');
   const [round, setRound] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useLayoutEffect(() => heading.current?.focus(), []);
 
   useEffect(() => {
     let watching = true;
@@ -73,7 +73,7 @@ export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
         onCancel={onStartAgain}
         onAccepted={() => {
           if (!storePayment(payment)) {
-            return t('moveMoney.notSaved');
+            return t('payment.notSaved');
           }
           setProgress('sending');
           setRound(round + 1);

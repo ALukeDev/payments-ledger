@@ -5,6 +5,7 @@ export type PaymentDetails = {
   body: PostBody<'/transfers'>;
   fromName: string;
   toName: string;
+  page: '/move-money' | '/pay-someone';
 };
 
 export type PendingPayment = PaymentDetails & {
@@ -37,7 +38,7 @@ export function findPayment(userId: string): PendingPayment | null {
   if (saved === null) {
     return null;
   }
-  const payment = JSON.parse(saved) as PendingPayment;
+  const payment = { page: '/move-money', ...JSON.parse(saved) } as PendingPayment;
   if (payment.userId !== userId) {
     sessionStorage.removeItem(storageKey);
     return null;
@@ -50,8 +51,8 @@ export function forgetPayment(): void {
   notify();
 }
 
-export function useHasPendingPayment(userId: string): boolean {
-  return useSyncExternalStore(subscribe, () => findPayment(userId) !== null);
+export function usePendingPaymentPage(userId: string): PaymentDetails['page'] | null {
+  return useSyncExternalStore(subscribe, () => findPayment(userId)?.page ?? null);
 }
 
 function subscribe(listener: () => void): () => void {

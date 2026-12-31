@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { formatDateTime } from '../dates';
 import { formatMoney } from '../money';
+import { formatSortCode } from '../payments/accountNumbers';
 import { isAccountMissing, useAccount, useEntries, type Entry } from '../queries';
 import { Outcome } from './Outcome';
 
@@ -43,6 +44,14 @@ function AccountDetails({ accountId }: { accountId: string }) {
           <span className="amount">
             {formatMoney(account.data.balance, account.data.currency, i18n.language)}
           </span>
+        </p>
+      )}
+      {account.data && (
+        <p>
+          {t('account.numbers', {
+            sortCode: formatSortCode(account.data.sortCode),
+            accountNumber: account.data.accountNumber,
+          })}
         </p>
       )}
       <div role="status">

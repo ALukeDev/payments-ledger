@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type { GetResponse, PostBody } from '../api/client';
+import type { GetResponse, PostBody, PostResponse } from '../api/client';
 import type { components } from '../api/schema';
 import { problem } from './contract';
 
@@ -19,6 +19,8 @@ export const mockUser = {
 } as const;
 
 export const mockOtherAccountId = '0190f7a2-6c1e-7b3c-9a4d-0000000000ff';
+
+export const mockPayee = { name: 'Grace Hopper', sortCode: '999999', accountNumber: '12345678' } as const;
 
 export const lostReplyAmount = 1313;
 
@@ -94,6 +96,7 @@ export function createHandlers({
   let transfers = mockEntries.length;
   let passwordEnteredAt = Date.now() - passwordAge;
   let paidOtherAccount = false;
+  let payeeChecks = 0;
   let currentPassword: string = mockUser.password;
 
   return [
@@ -212,6 +215,33 @@ export function createHandlers({
         return HttpResponse.error();
       }
       return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/api/accounts/${account.id}` } });
+    }),
+
+    http.post<never, PostBody<'/payees/check'>>('/api/payees/check', async ({ request }) => {
+      const refused = refuseChange(request);
+      if (refused) {
+        return refused;
+      }
+      const { sortCode, accountNumber, name } = await request.json();
+      if (!/^\d{6}$/.test(sortCode) || !/^\d{8}$/.test(accountNumber) || !name.trim() || name.length > 100) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      payeeChecks += 1;
+      if (payeeChecks > 20) {
+        return problem(429, 'too_many_attempts');
+      }
+      const known = [
+        { ...mockPayee, id: mockOtherAccountId },
+        ...accounts.map((account) => ({ ...account, name: mockUser.name })),
+      ];
+      const found = known.find((account) => account.sortCode === sortCode && account.accountNumber === accountNumber);
+      if (!found) {
+        return problem(404, 'account_not_found');
+      }
+      return HttpResponse.json<PostResponse<'/payees/check'>>({
+        accountId: found.id,
+        nameCheck: found.name.toLowerCase() === name.trim().toLowerCase() ? 'match' : 'no_match',
+      });
     }),
 
     http.post<never, PostBody<'/transfers'>>('/api/transfers', async ({ request }) => {

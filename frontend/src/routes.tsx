@@ -9,6 +9,7 @@ import { Layout } from './pages/Layout';
 import { LogInPage } from './pages/LogInPage';
 import { MoveMoneyPage } from './pages/MoveMoneyPage';
 import { OpenAccountPage } from './pages/OpenAccountPage';
+import { PaySomeonePage } from './pages/PaySomeonePage';
 import { RequestLinkPage } from './pages/RequestLinkPage';
 import { RequestPasswordResetPage } from './pages/RequestPasswordResetPage';
 import { SignedInLayout } from './pages/SignedInLayout';
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <AccountsPage /> },
           { path: 'move-money', element: <MoveMoneyPage /> },
+          { path: 'pay-someone', element: <PaySomeonePage /> },
           { path: 'accounts/new', element: <OpenAccountPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
         ],

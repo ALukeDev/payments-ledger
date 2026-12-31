@@ -20,6 +20,12 @@ type PostPath = {
 
 export type PostBody<P extends PostPath> = JsonBody<paths[P]['post']>;
 
+export type PostResponse<P extends PostPath> = paths[P]['post'] extends {
+  responses: { 200: { content: { 'application/json': infer Body } } };
+}
+  ? Body
+  : void;
+
 type PostOptions<P extends PostPath> = paths[P]['post'] extends { parameters: { header: infer Headers } }
   ? [options: { headers: Headers & Record<string, string>; timeout?: number }]
   : [options?: { headers?: never; timeout?: number }];
@@ -52,13 +58,17 @@ export function post<P extends PostPath>(
   path: P,
   body: PostBody<P>,
   ...[options]: PostOptions<P>
-): Promise<ApiResult<void>> {
-  return send(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...csrfHeader(), ...options?.headers },
-    body: JSON.stringify(body),
-    signal: options?.timeout ? AbortSignal.timeout(options.timeout) : null,
-  });
+): Promise<ApiResult<PostResponse<P>>> {
+  return send(
+    path,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrfHeader(), ...options?.headers },
+      body: JSON.stringify(body),
+      signal: options?.timeout ? AbortSignal.timeout(options.timeout) : null,
+    },
+    async (response) => (response.status === 200 ? response.json() : undefined) as PostResponse<P>,
+  );
 }
 
 export function get<P extends GetPath>(path: P, options: GetOptions<P>): Promise<ApiResult<GetResponse<P>>> {
@@ -91,16 +101,15 @@ async function send<T = void>(
   init: RequestInit,
   readBody: (response: Response) => Promise<T> = async () => undefined as T,
 ): Promise<ApiResult<T>> {
-  let response: Response;
   try {
-    response = await fetch(`/api${path}`, { ...init, credentials: 'same-origin' });
+    const response = await fetch(`/api${path}`, { ...init, credentials: 'same-origin' });
+    return await toResult(response, () => readBody(response));
   } catch (error) {
     if (init.signal?.aborted && (init.signal.reason as Error).name !== 'TimeoutError') {
       throw error;
     }
     return { kind: 'no-reply' };
   }
-  return toResult(response, () => readBody(response));
 }
 
 async function toResult<T>(response: Response, readBody: () => Promise<T>): Promise<ApiResult<T>> {
