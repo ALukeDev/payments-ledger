@@ -12,6 +12,7 @@ record LoginProperties(
         @NotNull Duration sessionLifetime,
         @NotNull Duration idleTimeout,
         @NotNull Duration activityInterval,
+        @NotNull Duration reauthenticationLifetime,
         @NotNull Duration attemptWindow,
         @Positive int attemptsPerAccount,
         @Positive int attemptsPerIpAddress,

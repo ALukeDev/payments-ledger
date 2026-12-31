@@ -28,6 +28,7 @@ ledger:
     session-lifetime: 12h
     idle-timeout: 15m
     activity-interval: 1m
+    reauthentication-lifetime: 5m
     attempt-window: 15m
     attempts-per-account: 10
     attempts-per-ip-address: 100

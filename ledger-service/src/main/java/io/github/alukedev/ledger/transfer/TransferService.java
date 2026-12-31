@@ -6,6 +6,8 @@ import io.github.alukedev.ledger.account.LockedAccount;
 import io.github.alukedev.ledger.account.LockedAccounts;
 import io.github.alukedev.ledger.account.PostedTransfer;
 import io.github.alukedev.ledger.account.TransferType;
+import io.github.alukedev.ledger.login.StepUp;
+import io.github.alukedev.ledger.security.CurrentSession;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -23,6 +25,7 @@ class TransferService {
     private static final Logger log = LoggerFactory.getLogger(TransferService.class);
 
     private final Ledger ledger;
+    private final StepUp stepUp;
     private final IdempotencyKeyRepository keys;
     private final TransactionOperations transactions;
     private final JsonMapper json;
@@ -30,18 +33,21 @@ class TransferService {
 
     TransferService(
             Ledger ledger,
+            StepUp stepUp,
             IdempotencyKeyRepository keys,
             TransactionOperations transactions,
             JsonMapper json,
             MeterRegistry meters) {
         this.ledger = ledger;
+        this.stepUp = stepUp;
         this.keys = keys;
         this.transactions = transactions;
         this.json = json;
         this.meters = meters;
     }
 
-    StoredResponse send(UUID userId, String key, TransferRequest request) {
+    StoredResponse send(CurrentSession session, String key, TransferRequest request) {
+        UUID userId = session.userId();
         if (request.fromAccountId().equals(request.toAccountId())) {
             throw TransferProblems.sameAccount();
         }
@@ -50,7 +56,7 @@ class TransferService {
             if (!keys.claim(userId, key, requestHash, Instant.now())) {
                 return replay(userId, key, requestHash);
             }
-            StoredResponse response = transfer(userId, request);
+            StoredResponse response = transfer(session, request);
             keys.saveResponse(userId, key, response);
             return response;
         });
@@ -66,7 +72,8 @@ class TransferService {
         return stored.response();
     }
 
-    private StoredResponse transfer(UUID userId, TransferRequest request) {
+    private StoredResponse transfer(CurrentSession session, TransferRequest request) {
+        UUID userId = session.userId();
         LockedAccounts locked = ledger.lock(request.fromAccountId(), request.toAccountId());
         LockedAccount from = locked.from();
         LockedAccount to = locked.to();
@@ -77,6 +84,9 @@ class TransferService {
             count("insufficient_funds");
             return new StoredResponse(HttpStatus.UNPROCESSABLE_CONTENT.value(),
                     json.writeValueAsString(TransferProblems.insufficientFunds()));
+        }
+        if (!to.isOwnedBy(userId) && !ledger.hasPaid(userId, to.id())) {
+            stepUp.requireRecentPassword(session);
         }
 
         PostedTransfer posted = ledger.post(TransferType.PAYMENT, locked, request.amount(), request.currency());

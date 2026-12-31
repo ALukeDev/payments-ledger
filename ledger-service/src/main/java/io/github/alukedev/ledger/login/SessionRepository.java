@@ -2,6 +2,7 @@ package io.github.alukedev.ledger.login;
 
 import static io.github.alukedev.ledger.database.Timestamps.utc;
 
+import io.github.alukedev.ledger.security.CurrentSession;
 import io.github.alukedev.ledger.security.SecretToken;
 import java.time.Instant;
 import java.util.Optional;
@@ -22,8 +23,8 @@ class SessionRepository {
 
     void create(SecretToken token, UUID userId, Instant now) {
         jdbc.sql("""
-                        INSERT INTO sessions (token_hash, user_id, created_at, last_active_at, expires_at)
-                        VALUES (:tokenHash, :userId, :now, :now, :expiresAt)
+                        INSERT INTO sessions (token_hash, user_id, created_at, last_active_at, authenticated_at, expires_at)
+                        VALUES (:tokenHash, :userId, :now, :now, :now, :expiresAt)
                         """)
                 .param("tokenHash", token.hash())
                 .param("userId", userId)
@@ -32,9 +33,9 @@ class SessionRepository {
                 .update();
     }
 
-    Optional<UUID> findActiveUser(SecretToken token, Instant now) {
+    Optional<CurrentSession> findActive(SecretToken token, Instant now) {
         Optional<ActiveSession> session = jdbc.sql("""
-                        SELECT user_id, last_active_at FROM sessions
+                        SELECT user_id, last_active_at, authenticated_at FROM sessions
                         WHERE token_hash = :tokenHash AND expires_at > :now AND last_active_at > :idleSince
                         """)
                 .param("tokenHash", token.hash())
@@ -44,7 +45,20 @@ class SessionRepository {
                 .optional();
         session.filter(active -> active.lastActiveAt().isBefore(now.minus(properties.activityInterval())))
                 .ifPresent(active -> recordActivity(token, now));
-        return session.map(ActiveSession::userId);
+        return session.map(active -> new CurrentSession(active.userId(), token, active.authenticatedAt()));
+    }
+
+    Optional<Instant> replaceAfterReauthentication(SecretToken token, SecretToken replacement, Instant now) {
+        return jdbc.sql("""
+                        UPDATE sessions SET token_hash = :replacementHash, authenticated_at = :now, last_active_at = :now
+                        WHERE token_hash = :tokenHash
+                        RETURNING expires_at
+                        """)
+                .param("replacementHash", replacement.hash())
+                .param("now", utc(now))
+                .param("tokenHash", token.hash())
+                .query(Instant.class)
+                .optional();
     }
 
     void delete(SecretToken token) {
@@ -69,6 +83,6 @@ class SessionRepository {
                 .update();
     }
 
-    record ActiveSession(UUID userId, Instant lastActiveAt) {
+    record ActiveSession(UUID userId, Instant lastActiveAt, Instant authenticatedAt) {
     }
 }

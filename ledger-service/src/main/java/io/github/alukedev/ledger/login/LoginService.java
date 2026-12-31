@@ -17,9 +17,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.web.ErrorResponseException;
 
 @Service
 class LoginService {
@@ -68,11 +70,7 @@ class LoginService {
         Optional<SecretToken> trustedDevice =
                 device.filter(token -> devices.isTrustedFor(token, email, Instant.now()));
         try {
-            if (trustedDevice.isPresent()) {
-                limiter.recordTrustedDeviceAttempt(trustedDevice.get(), client.ipAddress(), Instant.now());
-            } else {
-                limiter.recordAttempt(email, client.ipAddress(), Instant.now());
-            }
+            recordAttempt(email, trustedDevice, client);
         } catch (TooManyAttemptsException e) {
             count("too_many_attempts");
             throw e;
@@ -115,6 +113,33 @@ class LoginService {
         return new LoginResult(session, newDevice);
     }
 
+    ReplacedSession reauthenticate(
+            CurrentSession session, String password, Optional<SecretToken> device, ClientDetails client) {
+        UUID userId = session.userId();
+        String email = users.findById(userId).orElseThrow().email();
+        Optional<SecretToken> trustedDevice =
+                device.filter(token -> devices.isTrustedFor(token, email, Instant.now()));
+        recordAttempt(email, trustedDevice, client);
+
+        if (!matches(password, users.findPassword(email).orElseThrow().hash())) {
+            events.record(userId, SecurityEventType.REAUTHENTICATION_FAILED, client, Instant.now());
+            log.atInfo().addKeyValue("user_id", userId).log("Reauthentication failed: wrong password");
+            throw new PasswordIncorrectException();
+        }
+
+        SecretToken replacement = SecretToken.generate();
+        Instant expiresAt = transactions.execute(transaction -> {
+            Instant now = Instant.now();
+            Instant expiry = sessions.replaceAfterReauthentication(session.token(), replacement, now)
+                    .orElseThrow(() -> new ErrorResponseException(HttpStatus.UNAUTHORIZED));
+            events.record(userId, SecurityEventType.REAUTHENTICATED, client, now);
+            trustedDevice.ifPresentOrElse(limiter::clearDevice, () -> limiter.clearAccount(email));
+            return expiry;
+        });
+        log.atInfo().addKeyValue("user_id", userId).log("Reauthentication succeeded");
+        return new ReplacedSession(replacement, expiresAt);
+    }
+
     void logOut(CurrentSession session, ClientDetails client) {
         transactions.executeWithoutResult(transaction -> {
             sessions.delete(session.token());
@@ -131,6 +156,17 @@ class LoginService {
     }
 
     record LoginResult(SecretToken session, Optional<SecretToken> newDevice) {
+    }
+
+    record ReplacedSession(SecretToken token, Instant expiresAt) {
+    }
+
+    private void recordAttempt(String email, Optional<SecretToken> trustedDevice, ClientDetails client) {
+        if (trustedDevice.isPresent()) {
+            limiter.recordTrustedDeviceAttempt(trustedDevice.get(), client.ipAddress(), Instant.now());
+        } else {
+            limiter.recordAttempt(email, client.ipAddress(), Instant.now());
+        }
     }
 
     private boolean matches(String password, String hash) {
