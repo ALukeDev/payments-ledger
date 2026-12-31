@@ -37,6 +37,8 @@ notifications:
     give-up-after: 24h
 
 management:
+  server:
+    port: 9080
   opentelemetry:
     resource-attributes:
       "[service.version]": ${NOTIFICATIONS_VERSION:dev}

@@ -188,7 +188,7 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
       if (account.name === lostReplyAccountName) {
         return HttpResponse.error();
       }
-      return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/accounts/${account.id}` } });
+      return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/api/accounts/${account.id}` } });
     }),
 
     http.post<never, PostBody<'/transfers'>>('/api/transfers', async ({ request }) => {

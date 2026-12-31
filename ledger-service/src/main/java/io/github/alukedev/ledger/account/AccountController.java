@@ -1,6 +1,7 @@
 package io.github.alukedev.ledger.account;
 
 import io.github.alukedev.ledger.security.CurrentSession;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,9 +36,11 @@ class AccountController {
 
     @PostMapping("/accounts")
     ResponseEntity<Account> open(
-            @AuthenticationPrincipal CurrentSession session, @Valid @RequestBody OpenAccountRequest request) {
+            @AuthenticationPrincipal CurrentSession session,
+            @Valid @RequestBody OpenAccountRequest request,
+            HttpServletRequest http) {
         Account account = accounts.open(session.userId(), AccountType.of(request.type()), request.nameOrDefault());
-        return ResponseEntity.created(URI.create("/accounts/" + account.id())).body(account);
+        return ResponseEntity.created(URI.create(http.getContextPath() + "/accounts/" + account.id())).body(account);
     }
 
     @GetMapping("/accounts")

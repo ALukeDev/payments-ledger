@@ -59,12 +59,16 @@ ledger:
     request-window: 1h
 
 server:
+  servlet:
+    context-path: /api
   forward-headers-strategy: native
   tomcat:
     remoteip:
       internal-proxies: ""
 
 management:
+  server:
+    port: 9080
   endpoint:
     health:
       probes:
