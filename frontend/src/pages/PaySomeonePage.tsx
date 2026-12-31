@@ -104,6 +104,7 @@ function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
             toAccountId: result.body.accountId,
             amount: parsed.pence,
             currency: from.currency,
+            payeeName: payee.name,
           },
           fromName: from.name,
           toName: payee.name,
