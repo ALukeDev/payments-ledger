@@ -484,7 +484,7 @@
     },
     {
       "id": 14,
-      "title": "Transfer events waiting for notifications",
+      "title": "Furthest notifications is behind on any partition",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -510,7 +510,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(kafka_consumer_fetch_manager_records_lag)",
+          "expr": "max(kafka_consumer_fetch_manager_records_lag_max)",
           "legendFormat": "Events behind"
         }
       ]
