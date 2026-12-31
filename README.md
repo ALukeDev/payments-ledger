@@ -4,7 +4,7 @@
 
 A payments ledger where users hold accounts and send money to each other. Every movement of money is recorded as balanced, append-only entries.
 
-**Status:** early development. Users can register, log in, open accounts, add test money and pay each other. Every transfer publishes an event to Kafka, and the notifications service records who to tell. It does not send emails yet.
+**Status:** early development. Users can register, log in, open accounts, add test money and pay each other. Every transfer publishes an event to Kafka, and the notifications service emails the person who was paid.
 
 ## Design goals
 

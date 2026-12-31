@@ -8,6 +8,16 @@ spring:
     password: notifications
   kafka:
     bootstrap-servers: localhost:9092
+  mail:
+    host: localhost
+    port: 1025
+
+notifications:
+  ledger:
+    url: http://localhost:8080
+    token: local-notifications-token
+  email:
+    from: no-reply@ledger.test
 
 management:
   opentelemetry:

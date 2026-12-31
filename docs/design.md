@@ -146,7 +146,7 @@ The notifications service has its own database with one table:
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at | One per payment, for the receiving account. Unique on event_id |
+| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on |
 
 ### Balances
 
@@ -349,7 +349,21 @@ A failing event blocks later ones on its partition, which is why unreadable even
 
 **Email addresses** come from the ledger when an email is about to be sent. They are not in events or in the notifications database, so there is one copy to correct or delete. Copying them from user events was rejected: the services would be fully independent, but personal data would stay in Kafka and in a second database. The cost is that emails wait while the ledger is down.
 
-**Sending emails** is not built yet.
+### Sending notification emails
+
+Every second, each instance of the notifications service:
+
+1. **Claims** up to 50 notifications that are due, in one short transaction. Claiming sets `next_attempt_at` to a minute ahead, so no other instance picks them up.
+2. **Sends** them at the same time, each on its own thread: ask the ledger for the address, then send the email. No database transaction is open while waiting for either.
+3. **Records** `sent_at` and clears `next_attempt_at`.
+
+**Failures.** If anything goes wrong, or the service stops halfway, nothing is recorded and the notification is due again when its time comes. The gap starts at a minute and doubles, up to an hour. After 24 hours the service gives up, because news of an old payment is no longer useful. It also gives up if the account has no owner.
+
+**An email can be sent twice**, if the service stops after sending and before recording it. A mail server and a database cannot share a transaction, so the choice is between sometimes twice and sometimes never. A repeated "you received a payment" email is harmless, and a missing one is not.
+
+**Why `SKIP LOCKED` here and an advisory lock in the relay.** Emails do not depend on each other, so instances can share the work. The relay has to keep each transfer's events in order.
+
+**Contents.** The email gives the amount and time only. It does not name the sender, and it has no link, so users do not learn to trust links in payment emails.
 
 ## 8. Security
 
@@ -466,6 +480,7 @@ Rate limits sit in two layers:
 | Notifications database unavailable | Notifications are delayed | Consumer retries the same event until the database returns |
 | Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
+| Ledger or mail server unavailable to notifications | Emails are delayed | Try again with a growing gap for 24 hours |
 | Postgres unavailable | Transfers stop | Return `503` with `Retry-After: 10`, client retries with the same key |
 | Breach check unavailable | Passwords are not checked against known breaches | Continue, because the length rule still applies |
 | Other bank times out | Outcome unknown | Stay `PENDING` and check |
@@ -489,6 +504,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 |---|---|
 | Transfer rate, errors and latency | Health of the main user journey |
 | Registration outcomes | Shows people unable to sign up |
+| Notification emails sent, failed and given up on | Shows recipients not being told about payments |
 | Emails sent and failed, by type | Shows sign-up and reset links not reaching people |
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
