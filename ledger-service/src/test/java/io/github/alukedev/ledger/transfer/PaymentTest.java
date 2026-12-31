@@ -7,12 +7,15 @@ import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.SignedInUser;
 import io.github.alukedev.ledger.user.UserRepository;
 import java.io.UnsupportedEncodingException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +76,7 @@ class PaymentTest {
         assertThat(retry).hasStatus(201);
         assertThat(retry.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
         assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+        assertThat(paymentEvents()).hasSize(1);
     }
 
     @Test
@@ -84,6 +88,52 @@ class PaymentTest {
         assertThat(responses).allSatisfy(response -> assertThat(response).hasStatus(201));
         assertThat(responses.stream().map(response -> read(response, "$.id")).distinct()).hasSize(1);
         assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+        assertThat(paymentEvents()).hasSize(1);
+    }
+
+    @Test
+    void paymentWritesEventWithItsDetails() {
+        MvcTestResult response = pay(alice, newKey(), aliceAccount, bobAccount, 5_000);
+
+        String transferId = read(response, "$.id");
+        assertThat(paymentEvents()).singleElement().satisfies(event -> {
+            assertThat(event.eventType()).isEqualTo("transfer.completed");
+            assertThat(event.messageKey()).hasToString(transferId);
+            assertThat(event.publishedAt()).isNull();
+            assertThat(JsonPath.<Map<String, Object>>read(event.payload(), "$")).isEqualTo(Map.of(
+                    "transferId", transferId,
+                    "transferType", "payment",
+                    "fromAccountId", aliceAccount,
+                    "toAccountId", bobAccount,
+                    "amount", 5_000,
+                    "currency", "GBP",
+                    "completedAt", read(response, "$.createdAt")));
+        });
+    }
+
+    @Test
+    void declinedPaymentWritesNoEvent() {
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 20_000)).hasStatus(422);
+
+        assertThat(paymentEvents()).isEmpty();
+    }
+
+    @Test
+    void paymentRollsBackWhenItsEventCannotBeSaved() {
+        String key = newKey();
+        jdbc.sql("ALTER TABLE outbox ADD CONSTRAINT refuse_test_event CHECK (payload->>'fromAccountId' <> '%s') NOT VALID"
+                .formatted(aliceAccount)).update();
+        try {
+            assertThat(pay(alice, key, aliceAccount, bobAccount, 1_000)).hasFailed();
+        } finally {
+            jdbc.sql("ALTER TABLE outbox DROP CONSTRAINT refuse_test_event").update();
+        }
+
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+        assertThat(balance(bob, bobAccount)).isZero();
+        assertThat(bob.get("/accounts/" + bobAccount + "/entries")).bodyJson().extractingPath("$.entries").asArray()
+                .isEmpty();
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 1_000)).hasStatus(201);
     }
 
     @Test
@@ -175,6 +225,20 @@ class PaymentTest {
         assertThat(responses).allSatisfy(response -> assertThat(response).hasStatus(201));
         assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
         assertThat(balance(bob, bobAccount)).isEqualTo(10_000);
+    }
+
+    private List<StoredEvent> paymentEvents() {
+        return jdbc.sql("""
+                        SELECT event_type, message_key, payload::text AS payload, published_at FROM outbox
+                        WHERE payload->>'fromAccountId' = :account
+                        """)
+                .param("account", aliceAccount)
+                .query(StoredEvent.class)
+                .list();
+    }
+
+    private record StoredEvent(
+            String eventType, UUID messageKey, String payload, @Nullable OffsetDateTime publishedAt) {
     }
 
     private interface Request {

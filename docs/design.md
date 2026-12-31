@@ -108,6 +108,7 @@ Each package owns its tables and keeps its classes package-private. Another pack
 | `passwordreset` | Reset links and changing a forgotten password |
 | `email` | The emails the service sends, and sending them |
 | `security` | Shared pieces: secret tokens, link storage, rate limits and the security event log |
+| `outbox` | Events waiting to be published |
 | `password` | Password rules, hashing and the breach check |
 | `database` | Helpers shared by repositories, such as storing times in UTC |
 | `web` | Request filters, such as the reply when the database is down |
@@ -131,7 +132,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, created_at | Amount must be positive. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
 | `idempotency_keys` | user_id, key, request_hash, response_status, response_body, created_at | Unique on user_id and key. Kept for 24 hours |
-| `outbox` | id, event_type, payload, created_at, published_at | `id` is also the event ID |
+| `outbox` | id, event_type, message_key, payload, created_at, published_at | `id` is also the event ID. `message_key` is the Kafka key. `published_at` is empty until the event is published |
 | `sessions` | token_hash, user_id, created_at, last_active_at, expires_at | One row per signed-in device. Deleted on logout |
 | `security_events` | id, user_id, type, ip_address, device, created_at | Sign-in history, append-only. Attempts on unknown emails have no user, and the email is not stored |
 | `login_attempts` | subject_hash, attempts, window_ends | Counts login attempts per account, IP address and trusted device, and email requests per IP address. All are stored as hashes |
@@ -174,7 +175,7 @@ Every kind of transfer goes through one component, `Ledger`, in the `account` pa
 2. The caller makes its own checks on the locked accounts, such as ownership and balance.
 3. `post(type, accounts, amount, currency)` inserts the transfer and its two entries and updates the cached balance of each customer account.
 
-Both methods require an existing transaction and fail without one, because a lock taken outside a transaction is released straight away. `post` only accepts accounts returned by `lock`, so a caller cannot post without locking first. The outbox row will be written in `post`, so every transfer type publishes its event.
+Both methods require an existing transaction and fail without one, because a lock taken outside a transaction is released straight away. `post` only accepts accounts returned by `lock`, so a caller cannot post without locking first. `post` also writes the outbox row, so every transfer type publishes its event.
 
 ## 6. Transfers
 
@@ -267,9 +268,37 @@ A timeout is never treated as a failure, because the other bank may have paid.
 
 The ledger writes each event to the outbox in the same transaction as the transfer. This avoids a transfer being saved without its event, or an event being sent for a transfer that rolled back.
 
+The cost is that a failed outbox insert also fails the payment. That is the better failure: the client sees it and can retry with the same key, whereas a transfer without its event would go unnoticed. Kafka and the notifications service are not part of the transaction, so neither can fail a payment.
+
+`Outbox.add` requires an existing transaction and fails without one.
+
+### Event contents
+
+`transfer.completed` is written for every transfer, including test deposits:
+
+```json
+{
+  "transferId": "0198c5a0-7c1e-7b52-9f0a-3f1f0f6f2b11",
+  "transferType": "payment",
+  "fromAccountId": "0198c59f-11aa-7d0e-8a44-5b0a1c2d3e4f",
+  "toAccountId": "0198c59f-2b3c-7e1f-9b55-6c1b2d3e4f50",
+  "amount": 5000,
+  "currency": "GBP",
+  "completedAt": "2026-12-31T12:00:00Z"
+}
+```
+
+Events carry the details of the transfer, not just its ID. With only an ID, every consumer would have to call the ledger for each event, so it would stop working when the ledger did, and replaying old events would send the ledger a burst of requests. Transfers never change once written, so the copy cannot go stale.
+
+Consumers ignore fields they do not know. New fields are therefore safe to add. Removing a field or changing its meaning needs a new event type.
+
+### Publishing
+
+
 - **Delivery** is at least once. The relay may publish an event twice if it stops before recording success.
 - **Duplicates** are handled by consumers, which store processed event IDs and skip repeats.
-- **Ordering** uses the transfer ID as the Kafka message key, so events for one transfer stay in order.
+- **Finding unpublished events** relies on `published_at` being empty, not on remembering the last event ID. IDs are assigned on insert, but a row only becomes visible on commit. A transfer that commits late would have a lower ID than one already published, and a relay that only looked past the last ID would never send it.
+- **Ordering** uses the transfer ID as the Kafka message key, so events for one transfer stay in order. An account ID would not work as well: a transfer has two accounts and a message has one key, and a busy account would overload one partition.
 - **Failures** are retried with a growing delay, then moved to a dead-letter topic with an alert.
 - **Personal data** is left out of events, which carry IDs, amounts and statuses only.
 
