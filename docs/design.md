@@ -65,7 +65,7 @@ These must hold at all times:
 | Entries per day | 4 million | 2 per transfer |
 | Entries per year | About 1.5 billion | 4 million x 365 |
 
-One Postgres primary is expected to handle this, to be confirmed by load testing. The likelier limits are contention on a single busy account and growth of the `entries` table.
+One Postgres primary is expected to handle this. [Load tests](#load-test-results) reached the peak rate on a laptop-sized machine. The first limit is contention on a single busy account.
 
 ### Service targets (proposed)
 
@@ -626,7 +626,36 @@ Liveness and readiness report on the instance itself and leave out shared depend
 - **Concurrency tests** for simultaneous retries, overspending and opposing transfers.
 - **Failure tests** that stop Kafka, or stop the relay between publishing and recording.
 - **Security tests** for access to other users' accounts and use of cancelled sessions.
-- **Load tests** at 230 transfers per second, including one busy account.
+- **Load tests** at 230 transfers per second, including one busy account. They are run by hand, because timings from shared CI machines vary too much to pass or fail a build.
+
+### Load test results
+
+[`load-tests/payments.js`](../load-tests/payments.js) sends payments at a fixed rate, whether or not earlier ones have finished. A test that waits for each response would slow down with the server and hide the problem.
+
+These ran for 30 seconds each, with the ledger, Postgres, Kafka and the test itself sharing one machine with 4 cores. They compare one case with another. They do not say what production would do.
+
+| Payments | Per second | Median | 99% under | Result |
+|---|---|---|---|---|
+| Between random accounts | 230 | 5 ms | 15 ms | Meets the target |
+| All to one account | 230 | 6 to 14 ms | 84 to 328 ms | Meets the target, but close to the limit. Three runs varied this much |
+| Between random accounts | 460 | 13 ms | 153 ms | Meets the target |
+| All to one account | 460 | 1.9 s | 3.1 s | Fails. About 250 per second complete |
+
+Every payment that was sent succeeded, and the entries still summed to zero.
+
+`bootRun` is not suitable for load tests. It limits Java's optimising compiler so that the application starts faster, and the busy account then failed even at 230 per second.
+
+**One busy account slows everyone.** Payments to one account wait for each other, because each holds the account's lock until it commits. While they wait, each also holds a database connection, and there are only 10. With one account overloaded, 99% of payments between other accounts took under 2.6 s, against 9 ms without it.
+
+The statements in a payment take about 1 ms in total. At 250 payments per second, each holds the lock for about 4 ms, so most of that time is spent between the application and the database.
+
+**Not fixed yet.** The options, which can be combined:
+
+- **Limit how many payments may wait for one account**, and ask the rest to retry. This protects everyone else, but does not make the busy account faster.
+- **Hold the lock for less time**, by doing more of the work before taking it and by sending fewer statements.
+- **Split a busy account's balance** over several rows. This raises the limit most, but complicates every balance check. It is only worth it for an account that is known to need it.
+
+A larger connection pool would not help. More payments would wait for the same lock.
 
 ## 14. Delivery plan
 
