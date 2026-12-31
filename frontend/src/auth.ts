@@ -6,7 +6,7 @@ export type CurrentUser = GetResponse<'/users/me'>;
 export class BankUnreachable extends Error {}
 
 export async function requireUser({ request }: LoaderFunctionArgs): Promise<CurrentUser> {
-  const result = await get('/users/me', request.signal);
+  const result = await get('/users/me', { signal: request.signal });
   if (result.kind === 'ok') {
     return result.body;
   }

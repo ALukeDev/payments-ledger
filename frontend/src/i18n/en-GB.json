@@ -101,6 +101,28 @@
     "outOfDate": "We couldn't refresh your accounts, so these balances may be out of date.",
     "retry": "Try again"
   },
+  "account": {
+    "title": "Your account",
+    "back": "Back to your accounts",
+    "balance": "Balance",
+    "history": "History",
+    "loading": "Loading your account…",
+    "noEntries": "No money has moved in or out yet.",
+    "unavailable": "We couldn't load this account. Check your connection and try again.",
+    "outOfDate": "We couldn't refresh this account, so the balance and history may be out of date.",
+    "retry": "Try again",
+    "showMore": "Show more",
+    "loadingOlder": "Loading…",
+    "olderUnavailable": "We couldn't load older entries. Try again.",
+    "missingTitle": "We couldn't find this account",
+    "missing": "Check the address, or choose one of your accounts."
+  },
+  "entryTypes": {
+    "testDeposit": "Test deposit",
+    "paymentSent": "Payment sent",
+    "paymentReceived": "Payment received",
+    "other": "Other"
+  },
   "openAccount": {
     "title": "Open an account",
     "name": "Account name",

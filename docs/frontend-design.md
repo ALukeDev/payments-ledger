@@ -190,6 +190,15 @@ The page lists each account's name and balance, and is refreshed when it is open
 - **Fetched data lives only as long as the signed-in pages.** Logging out discards it, so the next person on the device cannot see it.
 - **Known gap:** if a different user logs in from another tab, this tab keeps the first user's name until it is reloaded, while a refresh shows the second user's accounts. It must be closed before payments are added.
 
+### The account page
+
+The page shows the name, balance and history of one account. It loads, fails and refreshes in the same way as the list of accounts.
+
+- **Direction** is shown by a plus or minus sign and by words, such as "Payment sent".
+- **Older entries** are added below the ones on screen, and focus moves to the first of them. Otherwise a keyboard user would lose their place when the button disappears at the end of the history. If they cannot be loaded, the entries on screen stay.
+- **A kind of entry the page does not know** is listed as "Other" with its amount. A tab opened before a release may meet one.
+- **An account that is missing or belongs to someone else** gets the same message, because the service does not say which.
+
 ### Opening an account
 
 The user must choose a name. Opening an account has no idempotency key, so trying again after no reply could open a second one. The page therefore does not offer to try again. It says the account may already be open and sends the user to their accounts to check.
@@ -313,7 +322,7 @@ An event says only that an account changed. The front end then fetches the curre
 
 - Newest first, 50 at a time, using the last entry's ID as the cursor. Entry IDs are UUIDv7, which sort by creation time.
 - A "Show more" button loads older entries. It is easier to use by keyboard than infinite scroll and keeps the user's place.
-- Entries that arrive while the user is scrolled down are announced as "1 new payment" and do not move the list.
+- Entries that arrive while the user is scrolled down are announced as "1 new payment" and do not move the list. This comes with live updates.
 
 ## 10. Public demo
 

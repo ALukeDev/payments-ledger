@@ -22,6 +22,7 @@ export const lostReplyAccountName = 'Lost reply';
 export const rateLimitedEmail = 'busy@example.com';
 
 type Account = GetResponse<'/accounts'>[number];
+type Entry = GetResponse<'/accounts/{id}/entries'>['entries'][number];
 
 const csrfToken = 'mock-csrf-token';
 const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; SameSite=Strict`;
@@ -38,6 +39,26 @@ export const mockAccounts: Account[] = [
 function mockAccount(id: string, name: string, balance: number): Account {
   return { id, type: 'current', name, currency: 'GBP', balance, availableBalance: balance, overdraftLimit: 0 };
 }
+
+export const mockEntries: Entry[] = [
+  mockEntry(52, 'payment', -2550),
+  mockEntry(51, 'payment', 1000),
+  ...Array.from({ length: 49 }, (_, index) => mockEntry(50 - index, 'test_deposit', 100)),
+  mockEntry(1, 'test_deposit', 120106),
+];
+
+function mockEntry(order: number, type: Entry['type'], amount: number): Entry {
+  const suffix = String(order).padStart(12, '0');
+  return {
+    id: `0190f7a2-6c1e-7b3c-9a4e-${suffix}`,
+    transferId: `0190f7a2-6c1e-7b3c-9a4f-${suffix}`,
+    type,
+    amount,
+    createdAt: new Date(Date.UTC(2026, 10, order, 9, 30)).toISOString(),
+  };
+}
+
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function createHandlers({ loggedIn = false, accounts: initialAccounts = mockAccounts } = {}) {
   const usedRegistrationTokens = new Set<string>([mockTokens.used]);
@@ -119,6 +140,33 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
       return HttpResponse.json<GetResponse<'/accounts'>>(accounts, { headers: { 'Set-Cookie': csrfCookie } });
     }),
 
+    http.get<{ id: string }>('/api/accounts/:id', ({ params }) => {
+      const found = findAccount(params.id);
+      return found instanceof Response
+        ? found
+        : HttpResponse.json<GetResponse<'/accounts/{id}'>>(found, { headers: { 'Set-Cookie': csrfCookie } });
+    }),
+
+    http.get<{ id: string }>('/api/accounts/:id/entries', ({ params, request }) => {
+      const query = new URL(request.url).searchParams;
+      const before = query.get('before');
+      const limit = Number(query.get('limit') ?? 50);
+      const found = findAccount(params.id);
+      if (found instanceof Response) {
+        return found;
+      }
+      if ((before !== null && !uuid.test(before)) || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      const all = found.id === mockAccounts[0]?.id ? mockEntries : [];
+      const older = all.filter((entry) => before === null || entry.id < before);
+      const entries = older.slice(0, limit);
+      return HttpResponse.json<GetResponse<'/accounts/{id}/entries'>>(
+        { entries, nextBefore: older.length > limit ? (entries.at(-1)?.id ?? null) : null },
+        { headers: { 'Set-Cookie': csrfCookie } },
+      );
+    }),
+
     http.post<never, PostBody<'/accounts'>>('/api/accounts', async ({ request }) => {
       const refused = refuseChange(request);
       if (refused) {
@@ -139,6 +187,16 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
     http.delete('/api/sessions/current', ({ request }) => endSession(request)),
     http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
+
+  function findAccount(id: string) {
+    if (!session) {
+      return new HttpResponse(null, { status: 401 });
+    }
+    if (!uuid.test(id)) {
+      return new HttpResponse(null, { status: 400 });
+    }
+    return accounts.find((account) => account.id === id) ?? problem(404, 'account_not_found');
+  }
 
   function refuseChange(request: Request) {
     if (!session) {

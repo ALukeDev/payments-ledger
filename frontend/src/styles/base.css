@@ -27,7 +27,14 @@ h1 {
   margin: 0 0 var(--space-4);
 }
 
-h1:focus {
+h2 {
+  font-size: var(--font-size-subheading);
+  line-height: 1.2;
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+h1:focus,
+li:focus {
   outline: none;
 }
 
@@ -72,7 +79,8 @@ button,
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: progress;
 }
@@ -129,13 +137,13 @@ header.signed-in p {
   margin: 0;
 }
 
-.accounts {
+.rows {
   margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
 }
 
-.accounts li {
+.rows li {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

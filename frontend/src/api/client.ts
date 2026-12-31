@@ -24,6 +24,16 @@ type GetPath = {
   [P in keyof paths]: paths[P]['get'] extends { responses: { 200: unknown } } ? P : never;
 }[keyof paths];
 
+type PathOption<P extends GetPath> = paths[P]['get'] extends { parameters: { path: infer Values } }
+  ? { path: Values }
+  : unknown;
+
+type QueryOption<P extends GetPath> = paths[P]['get'] extends { parameters: { query?: infer Values } }
+  ? { query?: Values }
+  : unknown;
+
+type GetOptions<P extends GetPath> = { signal?: AbortSignal } & PathOption<P> & QueryOption<P>;
+
 type DeletePath = {
   [P in keyof paths]: paths[P]['delete'] extends { responses: unknown } ? P : never;
 }[keyof paths];
@@ -42,14 +52,29 @@ export function post<P extends PostPath>(path: P, body: PostBody<P>): Promise<Ap
   });
 }
 
-export function get<P extends GetPath>(path: P, signal?: AbortSignal): Promise<ApiResult<GetResponse<P>>> {
-  return send(path, { method: 'GET', headers: { Accept: 'application/json' }, signal: signal ?? null }, (response) =>
-    response.json(),
+export function get<P extends GetPath>(path: P, options: GetOptions<P>): Promise<ApiResult<GetResponse<P>>> {
+  const { signal, path: pathValues, query } = options as UntypedOptions;
+  return send(
+    fillIn(path, pathValues, query),
+    { method: 'GET', headers: { Accept: 'application/json' }, signal: signal ?? null },
+    (response) => response.json(),
   );
 }
 
 export function del(path: DeletePath): Promise<ApiResult<void>> {
   return send(path, { method: 'DELETE', headers: csrfHeader() });
+}
+
+type UntypedOptions = {
+  signal?: AbortSignal;
+  path?: Record<string, string>;
+  query?: Record<string, string | number>;
+};
+
+function fillIn(path: string, pathValues: UntypedOptions['path'] = {}, query: UntypedOptions['query'] = {}): string {
+  const filled = path.replace(/{(\w+)}/g, (_, name: string) => encodeURIComponent(pathValues[name] ?? ''));
+  const search = new URLSearchParams(Object.entries(query).map(([name, value]) => [name, String(value)]));
+  return search.size > 0 ? `${filled}?${search}` : filled;
 }
 
 async function send<T = void>(

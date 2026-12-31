@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { requireUser } from './auth';
+import { AccountPage } from './pages/AccountPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { CompletePasswordResetPage } from './pages/CompletePasswordResetPage';
 import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <AccountsPage /> },
           { path: 'accounts/new', element: <OpenAccountPage /> },
+          { path: 'accounts/:accountId', element: <AccountPage /> },
         ],
       },
     ],
