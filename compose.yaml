@@ -68,6 +68,7 @@ services:
       - "127.0.0.1:4318:4318"
     volumes:
       - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ledger.yaml:ro
+      - ./grafana/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ledger.yaml:ro
       - ./grafana/dashboards:/etc/ledger/dashboards:ro
 
 volumes:

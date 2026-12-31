@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -27,6 +28,9 @@ class EmailSenderTest {
 
     @Autowired
     private NotificationQueue queue;
+
+    @Autowired
+    private OldNotificationCleanup cleanup;
 
     @Autowired
     private NotificationRepository notifications;
@@ -147,6 +151,22 @@ class EmailSenderTest {
 
         assertThat(find(id).nextAttemptAt()).isNull();
         assertThat(find(id).sentAt()).isNull();
+    }
+
+    @Test
+    void cleanupDeletesOnlyOldFinishedNotifications() {
+        UUID oldFinished = add(account);
+        UUID oldWaiting = add(account);
+        UUID recentFinished = add(account);
+        queue.giveUp(oldFinished);
+        queue.giveUp(recentFinished);
+        jdbc.sql("UPDATE notifications SET created_at = created_at - interval '31 days' WHERE id IN (:ids)")
+                .param("ids", List.of(oldFinished, oldWaiting)).update();
+
+        cleanup.deleteOld();
+
+        assertThat(notifications.findAllById(List.of(oldFinished, oldWaiting, recentFinished)))
+                .extracting(Notification::id).containsExactlyInAnyOrder(oldWaiting, recentFinished);
     }
 
     @Test

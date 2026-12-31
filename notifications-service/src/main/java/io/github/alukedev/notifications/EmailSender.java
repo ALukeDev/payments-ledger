@@ -39,6 +39,7 @@ class EmailSender {
         this.settings = properties.email();
         this.meters = meters;
         this.observations = observations;
+        meters.counter("notifications.emails", "outcome", "gave_up");
     }
 
     @Scheduled(fixedDelayString = "${notifications.email.interval}",

@@ -1,0 +1,151 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: payments
+    folder: Ledger
+    interval: 30s
+    rules:
+      - uid: events-stuck
+        title: Transfer events are not being published
+        condition: over
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "The oldest event has waited over a minute. Check that Kafka is up, then the ledger's logs for 'could not be published'."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'max(ledger_outbox_oldest_unpublished_age_seconds)'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [60]}
+      - uid: ledger-unbalanced
+        title: The ledger does not reconcile
+        condition: over
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Entries do not sum to zero, or a cached balance is wrong. Treat it as an incident. The ledger's logs name the accounts."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'max(abs(ledger_reconciliation_unbalanced_amount)) + max(ledger_reconciliation_mismatched_accounts)'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: dead-letters
+        title: Transfer events were set aside
+        condition: over
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Read ledger.transfers-dlt. The headers of each message say why it failed."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'sum(increase(notifications_events_total{outcome="dead_lettered"}[10m]))'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: emails-abandoned
+        title: Payment emails were given up on
+        condition: over
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Someone was not told about a payment. The logs give the notification ID and the reason."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'sum(increase(notifications_emails_total{outcome="gave_up"}[10m]))'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: ledger-silent
+        title: The ledger has stopped reporting
+        condition: over
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "No metrics for two minutes. Every other ledger alert is blind until this is fixed."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'absent_over_time(ledger_outbox_oldest_unpublished_age_seconds[2m]) or vector(0)'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: notifications-silent
+        title: The notifications service has stopped reporting
+        condition: over
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "No metrics for two minutes. Payments are not affected, but nobody is being told about them."
+        data:
+          - refId: value
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: 'absent_over_time(notifications_emails_total{outcome="gave_up"}[2m]) or vector(0)'
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: {type: gt, params: [0]}

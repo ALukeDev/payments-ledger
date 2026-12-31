@@ -25,6 +25,7 @@ spring:
 
 notifications:
   transfers-topic: ledger.transfers
+  retention: 30d
   retry:
     first-delay: 1s
     longest-delay: 30s
