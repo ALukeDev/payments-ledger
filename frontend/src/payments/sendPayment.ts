@@ -1,7 +1,14 @@
 import { post } from '../api/client';
 import { isSafeToSend, type PendingPayment } from './pendingPayment';
 
-export type Answer = 'sent' | 'insufficient-funds' | 'rejected' | 'logged-out' | 'unknown' | 'cannot-tell';
+export type Answer =
+  | 'sent'
+  | 'insufficient-funds'
+  | 'rejected'
+  | 'password-needed'
+  | 'logged-out'
+  | 'unknown'
+  | 'cannot-tell';
 
 const replyTimeout = 15_000;
 
@@ -23,6 +30,7 @@ export async function sendPayment(payment: PendingPayment, mayHaveBeenSent: bool
     case 401:
       return 'logged-out';
     case 403:
+      return result.problem.code === 'reauthentication_required' ? 'password-needed' : 'unknown';
     case 429:
       return 'unknown';
     default:

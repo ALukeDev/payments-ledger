@@ -18,6 +18,8 @@ export const mockUser = {
   password: 'correct horse battery staple',
 } as const;
 
+export const mockOtherAccountId = '0190f7a2-6c1e-7b3c-9a4d-0000000000ff';
+
 export const lostReplyAmount = 1313;
 
 export const lostReplyAccountName = 'Lost reply';
@@ -27,6 +29,8 @@ export const rateLimitedEmail = 'busy@example.com';
 type Account = GetResponse<'/accounts'>[number];
 type Transfer = components['schemas']['Transfer'];
 type Entry = GetResponse<'/accounts/{id}/entries'>['entries'][number];
+
+const passwordLifetime = 5 * 60 * 1000;
 
 const csrfToken = 'mock-csrf-token';
 const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; SameSite=Strict`;
@@ -64,7 +68,13 @@ function mockEntry(order: number, type: Entry['type'], amount: number): Entry {
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export function createHandlers({ loggedIn = false, accounts: initialAccounts = mockAccounts } = {}) {
+type MockOptions = { loggedIn?: boolean; accounts?: Account[]; passwordAge?: number };
+
+export function createHandlers({
+  loggedIn = false,
+  accounts: initialAccounts = mockAccounts,
+  passwordAge = 0,
+}: MockOptions = {}) {
   const usedRegistrationTokens = new Set<string>([mockTokens.used]);
   const usedResetTokens = new Set<string>([mockTokens.used]);
   let session = loggedIn;
@@ -72,6 +82,8 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
   const history = new Map<string, Entry[]>([[mockAccounts[0]!.id, mockEntries]]);
   const usedKeys = new Map<string, { request: string; reply: () => Response }>();
   let transfers = mockEntries.length;
+  let passwordEnteredAt = Date.now() - passwordAge;
+  let paidOtherAccount = false;
   let currentPassword: string = mockUser.password;
 
   return [
@@ -129,6 +141,7 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
         return problem(401, 'login_failed');
       }
       session = true;
+      passwordEnteredAt = Date.now();
       return new HttpResponse(null, { status: 204, headers: { 'Set-Cookie': csrfCookie } });
     }),
 
@@ -213,8 +226,8 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
         return used.request === JSON.stringify(body) ? used.reply() : problem(422, 'idempotency_key_reused');
       }
       const from = accounts.find((account) => account.id === fromAccountId);
-      const to = accounts.find((account) => account.id === toAccountId);
-      if (!from || !to) {
+      const toOther = toAccountId === mockOtherAccountId;
+      if (!from || !(toOther || accounts.some((account) => account.id === toAccountId))) {
         return problem(404, 'account_not_found');
       }
       if (from.balance < amount) {
@@ -222,14 +235,37 @@ export function createHandlers({ loggedIn = false, accounts: initialAccounts = m
         usedKeys.set(key, { request: JSON.stringify(body), reply });
         return reply();
       }
+      if (toOther && !paidOtherAccount && Date.now() - passwordEnteredAt >= passwordLifetime) {
+        return problem(403, 'reauthentication_required');
+      }
+      paidOtherAccount ||= toOther;
       transfers += 1;
       addEntry(from.id, -amount);
-      addEntry(to.id, amount);
+      addEntry(toAccountId, amount);
       const transfer = { id: crypto.randomUUID(), ...body, createdAt: new Date().toISOString() };
       const reply = () => HttpResponse.json<Transfer>(transfer, { status: 201 });
       usedKeys.set(key, { request: JSON.stringify(body), reply });
       return amount === lostReplyAmount ? HttpResponse.error() : reply();
     }),
+
+    http.post<never, PostBody<'/sessions/current/reauthentication'>>(
+      '/api/sessions/current/reauthentication',
+      async ({ request }) => {
+        const refused = refuseChange(request);
+        if (refused) {
+          return refused;
+        }
+        const { password } = await request.json();
+        if (!password.trim() || password.length > 128) {
+          return new HttpResponse(null, { status: 400 });
+        }
+        if (password !== currentPassword) {
+          return problem(422, 'password_incorrect');
+        }
+        passwordEnteredAt = Date.now();
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
 
     http.delete('/api/sessions/current', ({ request }) => endSession(request)),
     http.delete('/api/sessions', ({ request }) => endSession(request)),

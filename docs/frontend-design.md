@@ -217,6 +217,7 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 | Case | Behaviour |
 |---|---|
 | Session expired during a retry | Keep the payment, ask the user to log in, then retry with the same key |
+| The backend asks for the password again | Nothing was sent, so remove the saved payment and ask. Once the password is accepted, save it again and send it with the same key |
 | A different user logs in | Discard the saved payment without sending it |
 | User logs out with a payment unresolved | Warn them, then clear it |
 | Tab closed with a payment unresolved | The saved payment is lost. History shows whether it was sent |
@@ -231,7 +232,7 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 
 **Amounts** are read as text and turned into pence without decimal arithmetic. Anything with more than two decimal places is refused, not rounded.
 
-**Who can be paid.** The first version moves money between the user's own accounts, chosen from a list. Paying other people needs a way to find them and a step-up prompt.
+**Who can be paid.** The first version moves money between the user's own accounts, chosen from a list. Paying other people needs a way to find them. The password prompt for paying someone new is ready.
 
 ## 5. API contract
 
@@ -387,7 +388,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 |---|---|---|
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
-| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts and payments between own accounts built. Paying other people and step-up needed |
+| 3. The book | Accounts, history, safe payments and step-up prompt | Accounts, payments between own accounts and step-up prompt built. Paying other people needed |
 | 4. The vaults | Hall, pile and dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |
