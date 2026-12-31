@@ -51,10 +51,10 @@ function AccountList({ accounts }: { accounts: Account[] }) {
     return <p>{t('accounts.none')}</p>;
   }
   return (
-    <ul className="accounts">
+    <ul className="rows">
       {accounts.map((account) => (
         <li key={account.id}>
-          <span>{account.name}</span>
+          <Link to={`/accounts/${account.id}`}>{account.name}</Link>
           <span className="amount">{formatMoney(account.balance, account.currency, i18n.language)}</span>
         </li>
       ))}
