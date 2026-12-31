@@ -17,9 +17,10 @@ class AccountRepository {
 
     private static final String GBP = "GBP";
 
-    private static final RowMapper<Account> ACCOUNT = (row, number) -> new Account(
+    private static final RowMapper<Account> ACCOUNT = (row, number) -> Account.withoutOverdraft(
             row.getObject("id", UUID.class),
             AccountType.of(row.getString("type")),
+            row.getString("name"),
             row.getString("currency"),
             row.getLong("balance"));
 
@@ -43,14 +44,15 @@ class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    Account open(UUID userId, AccountType type, Instant now) {
+    Account open(UUID userId, AccountType type, String name, Instant now) {
         return jdbc.sql("""
-                        INSERT INTO accounts (user_id, type, currency, balance, created_at)
-                        VALUES (:userId, :type, :currency, 0, :now)
-                        RETURNING id, type, currency, balance
+                        INSERT INTO accounts (user_id, type, name, currency, balance, created_at)
+                        VALUES (:userId, :type, :name, :currency, 0, :now)
+                        RETURNING id, type, name, currency, balance
                         """)
                 .param("userId", userId)
                 .param("type", type.value())
+                .param("name", name)
                 .param("currency", GBP)
                 .param("now", utc(now))
                 .query(ACCOUNT)
@@ -58,14 +60,14 @@ class AccountRepository {
     }
 
     List<Account> findAll(UUID userId) {
-        return jdbc.sql("SELECT id, type, currency, balance FROM accounts WHERE user_id = :userId ORDER BY id")
+        return jdbc.sql("SELECT id, type, name, currency, balance FROM accounts WHERE user_id = :userId ORDER BY id")
                 .param("userId", userId)
                 .query(ACCOUNT)
                 .list();
     }
 
     Optional<Account> find(UUID accountId, UUID userId) {
-        return jdbc.sql("SELECT id, type, currency, balance FROM accounts WHERE id = :id AND user_id = :userId")
+        return jdbc.sql("SELECT id, type, name, currency, balance FROM accounts WHERE id = :id AND user_id = :userId")
                 .param("id", accountId)
                 .param("userId", userId)
                 .query(ACCOUNT)

@@ -53,7 +53,7 @@ class LedgerIntegrityTest {
     void openFundedAccount() {
         userId = users.createUnlessRegistered(UUID.randomUUID() + "@example.com", "Alice", "hash", Instant.now())
                 .orElseThrow();
-        account = accounts.open(userId, AccountType.CURRENT).id();
+        account = accounts.open(userId, AccountType.CURRENT, "Current account").id();
         accounts.deposit(account, userId, 10_000);
         funding = jdbc.sql("SELECT id FROM accounts WHERE type = 'test_funding'").query(UUID.class).single();
     }
