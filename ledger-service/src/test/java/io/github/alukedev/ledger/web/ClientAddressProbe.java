@@ -18,7 +18,7 @@ final class ClientAddressProbe {
 
     String recordedAddress(@Nullable String forwardedFor) {
         String device = "Probe " + UUID.randomUUID();
-        http.post().uri("/sessions")
+        http.post().uri("/api/sessions")
                 .headers(headers -> {
                     headers.set("User-Agent", device);
                     if (forwardedFor != null) {

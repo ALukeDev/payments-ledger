@@ -12,6 +12,11 @@ spring:
     consumer:
       group-id: notifications
       auto-offset-reset: earliest
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
   threads:
     virtual:
       enabled: true
@@ -22,8 +27,18 @@ notifications:
     first-delay: 1s
     longest-delay: 30s
     retries: 4
+  ledger:
+    timeout: 5s
+  email:
+    interval: 1s
+    batch-size: 50
+    first-retry: 1m
+    longest-retry: 1h
+    give-up-after: 24h
 
 management:
+  server:
+    port: 9080
   opentelemetry:
     resource-attributes:
       "[service.version]": ${NOTIFICATIONS_VERSION:dev}

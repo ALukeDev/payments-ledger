@@ -38,6 +38,8 @@ ledger:
     key-lifetime: 24h
   reconciliation:
     interval: 10m
+  internal-access:
+    token-hashes: []
   outbox:
     topic: ledger.transfers
     relay-interval: 1s
@@ -58,12 +60,16 @@ ledger:
     request-window: 1h
 
 server:
+  servlet:
+    context-path: /api
   forward-headers-strategy: native
   tomcat:
     remoteip:
       internal-proxies: ""
 
 management:
+  server:
+    port: 9080
   endpoint:
     health:
       probes:

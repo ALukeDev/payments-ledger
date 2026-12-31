@@ -10,6 +10,8 @@ spring:
     port: 1025
 
 ledger:
+  internal-access:
+    token-hashes: 029a40546865c6b64f2de2fbf50ac21917523470f78050631b72d313971d9d0d
   mail:
     from: no-reply@ledger.test
   registration:

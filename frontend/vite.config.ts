@@ -9,10 +9,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': {
-        target: backend,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+      '/api': backend,
     },
   },
   test: {

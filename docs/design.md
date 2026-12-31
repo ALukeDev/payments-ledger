@@ -109,7 +109,7 @@ Each package owns its tables and keeps its classes package-private. Another pack
 | `login` | Sessions, trusted devices, login limits and `SignOut` |
 | `passwordreset` | Reset links and changing a forgotten password |
 | `email` | The emails the service sends, and sending them |
-| `security` | Shared pieces: secret tokens, link storage, rate limits and the security event log |
+| `security` | Shared pieces: secret tokens, link storage, rate limits, the security event log and access for other services |
 | `outbox` | Events waiting to be published, and the relay that sends them to Kafka |
 | `password` | Password rules, hashing and the breach check |
 | `database` | Helpers shared by repositories, such as storing times in UTC |
@@ -146,7 +146,7 @@ The notifications service has its own database with one table:
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at | One per payment, for the receiving account. Unique on event_id |
+| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on |
 
 ### Balances
 
@@ -272,6 +272,7 @@ A timeout is never treated as a failure, because the other bank may have paid.
 | `GET /accounts/{id}` | View balance |
 | `GET /accounts/{id}/entries` | View history, with cursor pagination |
 | `GET /transfers/{id}` | View transfer status |
+| `GET /internal/accounts/{id}/contact` | Email address of an account's owner, for other services only |
 | `GET /admin/audit/transfers` | Audit view, administrators only |
 
 ## 7. Events
@@ -348,7 +349,23 @@ The notifications service turns each payment event into a notification for the r
 
 A failing event blocks later ones on its partition, which is why unreadable events are not retried. A database outage is different: every event would fail, so giving up would move them all to the dead-letter topic and someone would have to replay them. Waiting costs nothing, because Kafka keeps the events.
 
-**Sending emails** is not built yet. It depends on open question 2.
+**Email addresses** come from the ledger when an email is about to be sent. They are not in events or in the notifications database, so there is one copy to correct or delete. Copying them from user events was rejected: the services would be fully independent, but personal data would stay in Kafka and in a second database. The cost is that emails wait while the ledger is down.
+
+### Sending notification emails
+
+Every second, each instance of the notifications service:
+
+1. **Claims** up to 50 notifications that are due, in one short transaction. Claiming sets `next_attempt_at` to a minute ahead, so no other instance picks them up.
+2. **Sends** them at the same time, each on its own thread: ask the ledger for the address, then send the email. No database transaction is open while waiting for either.
+3. **Records** `sent_at` and clears `next_attempt_at`.
+
+**Failures.** If anything goes wrong, or the service stops halfway, nothing is recorded and the notification is due again when its time comes. The gap starts at a minute and doubles, up to an hour. After 24 hours the service gives up, because news of an old payment is no longer useful. It also gives up if the account has no owner.
+
+**An email can be sent twice**, if the service stops after sending and before recording it. A mail server and a database cannot share a transaction, so the choice is between sometimes twice and sometimes never. A repeated "you received a payment" email is harmless, and a missing one is not.
+
+**Why `SKIP LOCKED` here and an advisory lock in the relay.** Emails do not depend on each other, so instances can share the work. The relay has to keep each transfer's events in order.
+
+**Contents.** The email gives the amount and time only. It does not name the sender, and it has no link, so users do not learn to trust links in payment emails.
 
 ## 8. Security
 
@@ -417,7 +434,20 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 - Another user's account returns `404`, so callers cannot discover which accounts exist.
 - The audit view requires the administrator role, and each use is logged.
 
+### Calls from other services
+
+`GET /internal/accounts/{id}/contact` gives the notifications service the email address of an account's owner. It is the only endpoint for other services.
+
+- **A shared token.** The caller sends a random secret as a bearer token. The ledger's settings hold only its SHA-256 hash, so reading them does not reveal it. With no hash configured, every request is refused.
+- **Rotation.** Settings can list several hashes, so a new token can be added before the old one is removed.
+- **Kept apart from user sessions.** `/internal` has its own security rules. A session cookie does not work there, and the service token does not work anywhere else. No cookie is read, so there is no CSRF risk to guard against.
+- **Not public.** The load balancer must not forward `/api/internal`. The token still protects it if that is misconfigured.
+
+A shared token cannot say which service is calling. That is enough for one caller. With several, short-lived tokens from an identity provider or mutual TLS would be the next step.
+
 ### Behind a load balancer
+
+The site and the API share one origin, so the service serves everything under `/api`. It is set once as the context path, and controllers do not repeat it. The CSRF cookie is set for `/`, not `/api`, because the pages that read it are outside `/api`.
 
 The service runs behind a load balancer that ends TLS. Without care, every request would appear to come from the load balancer, so all users would share one IP address limit and every security event would record the same address.
 
@@ -446,6 +476,7 @@ Rate limits sit in two layers:
 | Flooding inboxes with sign-up or reset emails | One-minute cooldown per address and 10 requests per IP address an hour on each endpoint |
 | Locking someone out on purpose | Trusted devices skip the account limit |
 | Forged client address to dodge IP address limits | `X-Forwarded-For` is only read from trusted proxies |
+| Service token stolen | Gives read access to email addresses by account ID, and nothing else. Replace it by adding a new hash and removing the old one |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
 
@@ -458,6 +489,7 @@ Rate limits sit in two layers:
 | Notifications database unavailable | Notifications are delayed | Consumer retries the same event until the database returns |
 | Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
+| Ledger or mail server unavailable to notifications | Emails are delayed | Try again with a growing gap for 24 hours |
 | Postgres unavailable | Transfers stop | Return `503` with `Retry-After: 10`, client retries with the same key |
 | Breach check unavailable | Passwords are not checked against known breaches | Continue, because the length rule still applies |
 | Other bank times out | Outcome unknown | Stay `PENDING` and check |
@@ -481,6 +513,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 |---|---|
 | Transfer rate, errors and latency | Health of the main user journey |
 | Registration outcomes | Shows people unable to sign up |
+| Notification emails sent, failed and given up on | Shows recipients not being told about payments |
 | Emails sent and failed, by type | Shows sign-up and reset links not reaching people |
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
@@ -495,6 +528,8 @@ Telemetry includes the service version, so a change can be matched to a release.
 A trace ID follows each transfer from the request through the outbox to the notification.
 
 ### Health checks
+
+Health and other management endpoints are served on their own port, 9080. The load balancer forwards only the main port, so they are never public, whatever the paths or access rules are. Endpoints other than health still need a login.
 
 Liveness and readiness report on the instance itself and leave out shared dependencies such as Postgres. If liveness included Postgres, an outage would restart every healthy instance. If readiness included it, every instance would leave the load balancer together. Affected requests return `503` instead, and a separate alert covers the database.
 
@@ -556,6 +591,5 @@ Liveness and readiness report on the instance itself and leave out shared depend
 ## 15. Open questions
 
 1. How does a sender find a recipient: email, phone number or account number?
-2. How does the notifications service get contact details, given that events exclude personal data?
-3. When should `entries` be partitioned, and by what?
-4. What transfer limits apply per payment and per day?
+2. When should `entries` be partitioned, and by what?
+3. What transfer limits apply per payment and per day?

@@ -235,7 +235,7 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 
 ## 5. API contract
 
-One OpenAPI file, [`api/openapi.yaml`](../api/openapi.yaml), describes every endpoint. It starts by recording the endpoints that already exist. From then on, changes are agreed in the file before the code is written. Paths in the file sit under `/api`. Until the service adds that prefix, the development server removes it when forwarding requests.
+One OpenAPI file, [`api/openapi.yaml`](../api/openapi.yaml), describes every endpoint. It starts by recording the endpoints that already exist. From then on, changes are agreed in the file before the code is written. Paths in the file sit under `/api`, which the service adds to every path it serves.
 
 | Check | Catches |
 |---|---|

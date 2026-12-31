@@ -6,7 +6,7 @@ info:
     Money is in whole minor units (pence) with an ISO 4217 currency code.
     Errors are RFC 9457 problem details. Clients branch on `code`, never on `detail`.
 
-    Requests that change state, other than the public ones, need the `X-XSRF-TOKEN` header
+    Requests from a browser that change state, other than the public ones, need the `X-XSRF-TOKEN` header
     set to the value of the `XSRF-TOKEN` cookie.
 servers:
   - url: /api
@@ -290,6 +290,7 @@ paths:
           description: Account opened
           headers:
             Location:
+              description: Path of the new account, including `/api`
               schema:
                 type: string
           content:
@@ -459,8 +460,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /internal/accounts/{id}/contact:
+    get:
+      operationId: getAccountContact
+      summary: Where to reach an account's owner
+      description: For other services only, not for browsers. The load balancer does not forward `/internal`.
+      security:
+        - service: []
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "200":
+          description: The owner's contact details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email]
+                properties:
+                  email:
+                    type: string
+        "401":
+          description: Missing or wrong service token
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+
 components:
   securitySchemes:
+    service:
+      type: http
+      scheme: bearer
+      description: A secret shared with one other service
     session:
       type: apiKey
       in: cookie
