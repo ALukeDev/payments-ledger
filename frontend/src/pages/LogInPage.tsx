@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
+import { tellOtherTabs } from '../sessionChanges';
 
 export type LogInState = { loggedOut?: 'here' | 'everywhere' } | null;
 
@@ -22,6 +23,7 @@ export function LogInPage() {
     setError('');
     const result = await post('/sessions', { email, password });
     if (result.kind === 'ok') {
+      tellOtherTabs();
       await navigate('/', { replace: true });
       return;
     }

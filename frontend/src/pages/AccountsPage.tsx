@@ -1,13 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
+import { useCurrentUser } from '../auth';
 import { formatMoney } from '../money';
 import { useAccounts, type Account } from '../queries';
 
-export type AccountsState = { opened?: string } | null;
+export type AccountsState = { opened: string; userId: string } | null;
 
 export function AccountsPage() {
   const { t } = useTranslation();
-  const opened = (useLocation().state as AccountsState)?.opened;
+  const user = useCurrentUser();
+  const state = useLocation().state as AccountsState;
+  const opened = state?.userId === user.id ? state.opened : null;
   const { data: accounts, isError, isFetching, refetch } = useAccounts();
 
   return (
