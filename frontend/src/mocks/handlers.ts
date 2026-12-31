@@ -17,7 +17,11 @@ export const mockUser = {
   password: 'correct horse battery staple',
 } as const;
 
+export const lostReplyAccountName = 'Lost reply';
+
 export const rateLimitedEmail = 'busy@example.com';
+
+type Account = GetResponse<'/accounts'>[number];
 
 const csrfToken = 'mock-csrf-token';
 const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; SameSite=Strict`;
@@ -26,10 +30,20 @@ function isValidNewPassword(password: string): boolean {
   return password.trim() !== '' && password.length >= 15 && password.length <= 128;
 }
 
-export function createHandlers({ loggedIn = false } = {}) {
+export const mockAccounts: Account[] = [
+  mockAccount('0190f7a2-6c1e-7b3c-9a4d-000000000001', 'Current account', 123456),
+  mockAccount('0190f7a2-6c1e-7b3c-9a4d-000000000002', 'Holiday fund', 5000),
+];
+
+function mockAccount(id: string, name: string, balance: number): Account {
+  return { id, type: 'current', name, currency: 'GBP', balance, availableBalance: balance, overdraftLimit: 0 };
+}
+
+export function createHandlers({ loggedIn = false, accounts: initialAccounts = mockAccounts } = {}) {
   const usedRegistrationTokens = new Set<string>([mockTokens.used]);
   const usedResetTokens = new Set<string>([mockTokens.used]);
   let session = loggedIn;
+  let accounts = [...initialAccounts];
   let currentPassword: string = mockUser.password;
 
   return [
@@ -98,16 +112,48 @@ export function createHandlers({ loggedIn = false } = {}) {
       return HttpResponse.json<GetResponse<'/users/me'>>(user, { headers: { 'Set-Cookie': csrfCookie } });
     }),
 
+    http.get('/api/accounts', () => {
+      if (!session) {
+        return new HttpResponse(null, { status: 401 });
+      }
+      return HttpResponse.json<GetResponse<'/accounts'>>(accounts, { headers: { 'Set-Cookie': csrfCookie } });
+    }),
+
+    http.post<never, PostBody<'/accounts'>>('/api/accounts', async ({ request }) => {
+      const refused = refuseChange(request);
+      if (refused) {
+        return refused;
+      }
+      const { type, name = 'Current account' } = await request.json();
+      if (type !== 'current' || !name.trim() || name.length > 50) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      const account = mockAccount(crypto.randomUUID(), name.trim(), 0);
+      accounts = [...accounts, account];
+      if (account.name === lostReplyAccountName) {
+        return HttpResponse.error();
+      }
+      return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/accounts/${account.id}` } });
+    }),
+
     http.delete('/api/sessions/current', ({ request }) => endSession(request)),
     http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
 
-  function endSession(request: Request) {
+  function refuseChange(request: Request) {
     if (!session) {
       return new HttpResponse(null, { status: 401 });
     }
     if (request.headers.get('X-XSRF-TOKEN') !== csrfToken) {
       return new HttpResponse(null, { status: 403 });
+    }
+    return null;
+  }
+
+  function endSession(request: Request) {
+    const refused = refuseChange(request);
+    if (refused) {
+      return refused;
     }
     session = false;
     return new HttpResponse(null, { status: 204 });

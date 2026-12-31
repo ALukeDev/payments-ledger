@@ -1,14 +1,17 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLoaderData, useNavigate } from 'react-router';
 import { del } from '../api/client';
 import type { CurrentUser } from '../auth';
+import { createQueryClient } from '../queries';
 import type { LogInState } from './LogInPage';
 
 export function SignedInLayout() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const user = useLoaderData<CurrentUser>();
+  const [queryClient] = useState(() => createQueryClient(() => void navigate('/login', { replace: true })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,7 +41,9 @@ export function SignedInLayout() {
         </div>
         <div role="status">{error && <p className="message" data-tone="error">{error}</p>}</div>
       </header>
-      <Outlet />
+      <QueryClientProvider client={queryClient}>
+        <Outlet />
+      </QueryClientProvider>
     </>
   );
 }

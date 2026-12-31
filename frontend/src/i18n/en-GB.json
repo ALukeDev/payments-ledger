@@ -91,9 +91,27 @@
     "logOutEverywhere": "Log out on every device",
     "logOutFailed": "We couldn't log you out, so you are still logged in. Try again."
   },
-  "home": {
+  "accounts": {
     "title": "Your accounts",
-    "comingSoon": "Your accounts will appear here."
+    "loading": "Loading your accounts…",
+    "none": "You don't have any accounts yet.",
+    "open": "Open an account",
+    "opened": "{{name}} is open.",
+    "unavailable": "We couldn't load your accounts. Check your connection and try again.",
+    "outOfDate": "We couldn't refresh your accounts, so these balances may be out of date.",
+    "retry": "Try again"
+  },
+  "openAccount": {
+    "title": "Open an account",
+    "name": "Account name",
+    "nameHint": "Something that tells it apart from your other accounts, such as Bills or Holiday.",
+    "submit": "Open account",
+    "submitting": "Opening your account…",
+    "invalid": "Check the account name, then try again.",
+    "unknownTitle": "Your account may already be open",
+    "unknown": "We couldn't reach the bank to confirm. Check your accounts before you try again, so you don't open it twice.",
+    "checkAccounts": "Check your accounts",
+    "back": "Back to your accounts"
   },
   "errorPage": {
     "title": "We couldn't reach the bank",

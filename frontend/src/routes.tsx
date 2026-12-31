@@ -1,11 +1,12 @@
 import type { RouteObject } from 'react-router';
 import { requireUser } from './auth';
+import { AccountsPage } from './pages/AccountsPage';
 import { CompletePasswordResetPage } from './pages/CompletePasswordResetPage';
 import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
 import { ErrorPage } from './pages/ErrorPage';
-import { HomePage } from './pages/HomePage';
 import { Layout } from './pages/Layout';
 import { LogInPage } from './pages/LogInPage';
+import { OpenAccountPage } from './pages/OpenAccountPage';
 import { RequestLinkPage } from './pages/RequestLinkPage';
 import { RequestPasswordResetPage } from './pages/RequestPasswordResetPage';
 import { SignedInLayout } from './pages/SignedInLayout';
@@ -24,7 +25,10 @@ export const routes: RouteObject[] = [
         loader: requireUser,
         element: <SignedInLayout />,
         errorElement: <ErrorPage />,
-        children: [{ index: true, element: <HomePage /> }],
+        children: [
+          { index: true, element: <AccountsPage /> },
+          { path: 'accounts/new', element: <OpenAccountPage /> },
+        ],
       },
     ],
   },
