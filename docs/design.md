@@ -177,6 +177,8 @@ With 6 million entries, a run took 66 ms, against 1.8 seconds when it read them 
 
 **One snapshot.** The boundary, checkpoints, entries and balances are read in one repeatable-read transaction. Otherwise another instance could move the boundary between two reads, and some entries would be counted twice.
 
+**No foreign key to accounts.** Inserting a row with one would lock the account, and payments lock the same accounts. The first checkpoint would then hold up payments while it added up every entry. Accounts are never deleted, so the key would protect nothing.
+
 **Daily check of history.** Every night at 03:00 UTC, a second job adds up the old entries again and compares them with the checkpoints. Without it, a change to an old entry would never be noticed, because the regular check no longer reads old entries. Triggers already block such changes, so this catches a trigger that was bypassed.
 
 **If a checkpoint is wrong**, find out why before anything else. Then empty `reconciliation_checkpoints`, set the boundary back to the zero UUID, and the next run rebuilds both from the entries.
