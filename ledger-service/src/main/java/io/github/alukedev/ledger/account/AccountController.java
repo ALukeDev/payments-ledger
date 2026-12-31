@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -24,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 class AccountController {
 
+    private static final String DEFAULT_NAME = "Current account";
+
     private final AccountService accounts;
 
     AccountController(AccountService accounts) {
@@ -33,7 +36,7 @@ class AccountController {
     @PostMapping("/accounts")
     ResponseEntity<Account> open(
             @AuthenticationPrincipal CurrentSession session, @Valid @RequestBody OpenAccountRequest request) {
-        Account account = accounts.open(session.userId(), AccountType.of(request.type()));
+        Account account = accounts.open(session.userId(), AccountType.of(request.type()), request.nameOrDefault());
         return ResponseEntity.created(URI.create("/accounts/" + account.id())).body(account);
     }
 
@@ -61,7 +64,13 @@ class AccountController {
         return new EntryPage(page, page.getLast().id());
     }
 
-    record OpenAccountRequest(@NotNull @Pattern(regexp = "current") String type) {
+    record OpenAccountRequest(
+            @NotNull @Pattern(regexp = "current") String type,
+            @Nullable @Pattern(regexp = "(?s).*\\S.*") @Size(max = 50) String name) {
+
+        String nameOrDefault() {
+            return name == null ? DEFAULT_NAME : name.strip();
+        }
     }
 
     record EntryPage(List<Entry> entries, @Nullable UUID nextBefore) {
