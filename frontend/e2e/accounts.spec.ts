@@ -39,3 +39,19 @@ test('a lost reply sends the user to check, not to try again', async ({ page }) 
   await page.getByRole('link', { name: 'Check your accounts' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: lostReplyAccountName })).toBeVisible();
 });
+
+test('read the history of an account, using only the keyboard', async ({ page }) => {
+  await logIn(page);
+  await page.getByRole('link', { name: 'Current account' }).focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('heading', { name: 'Current account' })).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(50);
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole('button', { name: 'Show more' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listitem')).toHaveCount(52);
+  await expect(page.getByRole('listitem').nth(50)).toBeFocused();
+  await expectNoAccessibilityViolations(page);
+});
