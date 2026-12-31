@@ -1,7 +1,6 @@
 package io.github.alukedev.ledger.login;
 
 import io.github.alukedev.ledger.security.CurrentSession;
-import io.github.alukedev.ledger.security.SecretToken;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,7 +8,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
@@ -26,15 +24,15 @@ class SessionAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        LoginCookie.SESSION.read(request).ifPresent(token -> sessions.findActiveUser(token, Instant.now())
-                .ifPresent(userId -> authenticate(userId, token)));
+        LoginCookie.SESSION.read(request).ifPresent(token -> sessions.findActive(token, Instant.now())
+                .ifPresent(SessionAuthenticationFilter::authenticate));
         chain.doFilter(request, response);
     }
 
-    private static void authenticate(UUID userId, SecretToken token) {
+    private static void authenticate(CurrentSession session) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(
-                new PreAuthenticatedAuthenticationToken(new CurrentSession(userId, token), null, List.of()));
+                new PreAuthenticatedAuthenticationToken(session, null, List.of()));
         SecurityContextHolder.setContext(context);
     }
 }

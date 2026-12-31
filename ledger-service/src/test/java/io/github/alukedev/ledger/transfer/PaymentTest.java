@@ -201,6 +201,61 @@ class PaymentTest {
     }
 
     @Test
+    void payingSomeoneNewNeedsRecentPassword() {
+        String key = newKey();
+        ageLogin();
+
+        assertThat(pay(alice, key, aliceAccount, bobAccount, 1_000))
+                .hasStatus(403)
+                .bodyJson().extractingPath("$.code").isEqualTo("reauthentication_required");
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+
+        SignedInUser confirmed = alice.enterPasswordAgain();
+        assertThat(pay(confirmed, key, aliceAccount, bobAccount, 1_000)).hasStatus(201);
+        assertThat(balance(confirmed, aliceAccount)).isEqualTo(9_000);
+    }
+
+    @Test
+    void payingSomeoneAgainNeedsNoPassword() {
+        pay(alice, newKey(), aliceAccount, bobAccount, 1_000);
+        String secondAccount = open(alice);
+        deposit(alice, secondAccount, 1_000);
+        ageLogin();
+
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 1_000)).hasStatus(201);
+        assertThat(pay(alice, newKey(), secondAccount, bobAccount, 1_000)).hasStatus(201);
+    }
+
+    @Test
+    void beingPaidBySomeoneDoesNotMakeThemKnown() {
+        deposit(bob, bobAccount, 1_000);
+        pay(bob, newKey(), bobAccount, aliceAccount, 1_000);
+        ageLogin();
+
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 1_000)).hasStatus(403);
+    }
+
+    @Test
+    void movingMoneyBetweenOwnAccountsNeedsNoPassword() {
+        String savings = open(alice);
+        ageLogin();
+
+        assertThat(pay(alice, newKey(), aliceAccount, savings, 1_000)).hasStatus(201);
+    }
+
+    @Test
+    void repeatOfCompletedPaymentNeedsNoPassword() {
+        String key = newKey();
+        MvcTestResult first = pay(alice, key, aliceAccount, bobAccount, 1_000);
+        ageLogin();
+
+        MvcTestResult repeat = pay(alice, key, aliceAccount, bobAccount, 1_000);
+
+        assertThat(repeat).hasStatus(201);
+        assertThat(PaymentTest.<String>read(repeat, "$.id")).isEqualTo(read(first, "$.id"));
+    }
+
+    @Test
     void simultaneousPaymentsCannotOverspend() {
         SignedInUser carol = SignedInUser.create(mvc, users, passwordEncoder);
         String carolAccount = open(carol);
@@ -225,6 +280,15 @@ class PaymentTest {
         assertThat(responses).allSatisfy(response -> assertThat(response).hasStatus(201));
         assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
         assertThat(balance(bob, bobAccount)).isEqualTo(10_000);
+    }
+
+    private void ageLogin() {
+        jdbc.sql("""
+                        UPDATE sessions SET authenticated_at = authenticated_at - interval '6 minutes'
+                        WHERE user_id = (SELECT user_id FROM accounts WHERE id = CAST(:account AS uuid))
+                        """)
+                .param("account", aliceAccount)
+                .update();
     }
 
     private List<StoredEvent> paymentEvents() {

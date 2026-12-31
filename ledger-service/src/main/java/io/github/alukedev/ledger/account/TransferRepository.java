@@ -16,6 +16,23 @@ class TransferRepository {
         this.jdbc = jdbc;
     }
 
+    boolean hasPaid(UUID userId, UUID toAccountId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM accounts a
+                            JOIN entries e ON e.account_id = a.id
+                            JOIN transfers t ON t.id = e.transfer_id
+                            WHERE a.user_id = :userId AND t.type = :type
+                              AND t.from_account_id = a.id AND t.to_account_id = :to
+                        )
+                        """)
+                .param("userId", userId)
+                .param("type", TransferType.PAYMENT.value())
+                .param("to", toAccountId)
+                .query(Boolean.class)
+                .single();
+    }
+
     UUID record(TransferType type, UUID fromAccountId, UUID toAccountId, long amount, String currency, Instant now) {
         UUID transferId = jdbc.sql("""
                         INSERT INTO transfers (type, from_account_id, to_account_id, amount, currency, created_at)

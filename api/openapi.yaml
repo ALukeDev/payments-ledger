@@ -139,6 +139,42 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /sessions/current/reauthentication:
+    post:
+      operationId: reauthenticate
+      summary: Prove who you are again
+      description: |
+        Needed when a request is refused with `reauthentication_required`. Lasts five minutes.
+        Replaces the `__Host-session` cookie, so the old session stops working. The session does not last any longer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        "204":
+          description: Password accepted
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: "`password_incorrect`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+
   /password-resets:
     post:
       operationId: startPasswordReset
@@ -361,6 +397,9 @@ paths:
       description: |
         A repeated request with the same key and body returns the stored reply, including a stored rejection.
         Keys are kept for 24 hours.
+
+        The first payment to another user's account needs a password entered in the last five minutes.
+        `reauthentication_required` is not stored, so the same key can be sent again afterwards.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -407,7 +446,11 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "`reauthentication_required`, or a missing or wrong CSRF token, which has no code"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           $ref: "#/components/responses/AccountNotFound"
         "422":
@@ -525,6 +568,8 @@ components:
         - insufficient_funds
         - idempotency_key_reused
         - same_account
+        - password_incorrect
+        - reauthentication_required
 
     User:
       type: object

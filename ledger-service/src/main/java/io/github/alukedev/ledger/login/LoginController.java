@@ -1,6 +1,7 @@
 package io.github.alukedev.ledger.login;
 
 import io.github.alukedev.ledger.login.LoginService.LoginResult;
+import io.github.alukedev.ledger.login.LoginService.ReplacedSession;
 import io.github.alukedev.ledger.security.ClientDetails;
 import io.github.alukedev.ledger.security.CurrentSession;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,6 +9,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
+import java.time.Instant;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +47,17 @@ class LoginController {
         csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
     }
 
+    @PostMapping("/sessions/current/reauthentication")
+    ResponseEntity<Void> reauthenticate(
+            @AuthenticationPrincipal CurrentSession session,
+            @Valid @RequestBody ReauthenticationRequest body,
+            HttpServletRequest request) {
+        ReplacedSession replaced = logins.reauthenticate(
+                session, body.password(), LoginCookie.DEVICE.read(request), ClientDetails.of(request));
+        Duration remaining = Duration.between(Instant.now(), replaced.expiresAt());
+        return withCookie(LoginCookie.SESSION.create(replaced.token(), remaining));
+    }
+
     @DeleteMapping("/sessions/current")
     ResponseEntity<Void> logOut(@AuthenticationPrincipal CurrentSession session, HttpServletRequest request) {
         logins.logOut(session, ClientDetails.of(request));
@@ -62,5 +76,8 @@ class LoginController {
     }
 
     record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 128) String password) {
+    }
+
+    record ReauthenticationRequest(@NotBlank @Size(max = 128) String password) {
     }
 }

@@ -27,7 +27,7 @@ class TransferController {
             @AuthenticationPrincipal CurrentSession session,
             @RequestHeader("Idempotency-Key") @Size(min = 1, max = 255) String key,
             @Valid @RequestBody TransferRequest request) {
-        StoredResponse response = transfers.send(session.userId(), key, request);
+        StoredResponse response = transfers.send(session, key, request);
         MediaType type = response.status() < 400 ? MediaType.APPLICATION_JSON : MediaType.APPLICATION_PROBLEM_JSON;
         return ResponseEntity.status(response.status()).contentType(type).body(response.body());
     }
