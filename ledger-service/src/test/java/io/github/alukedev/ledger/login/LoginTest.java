@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -143,6 +144,48 @@ class LoginTest {
         assertThat(client.me(session)).hasStatusOk();
     }
 
+    @Test
+    void requestWithWrongCsrfTokenIsRejected() {
+        Cookie session = LoginClient.session(client.logIn(email, PASSWORD));
+
+        assertThat(mvc.delete().uri("/sessions").cookie(session, client.csrf(session)).header("X-XSRF-TOKEN", "wrong"))
+                .hasStatus(403);
+
+        assertThat(client.me(session)).hasStatusOk();
+    }
+
+    @Test
+    void csrfTokenLastsForWholeSession() {
+        MvcTestResult login = client.logIn(email, PASSWORD);
+        Cookie session = LoginClient.session(login);
+        String token = lastCsrfToken(login);
+        Cookie csrf = new Cookie("XSRF-TOKEN", token);
+
+        MvcTestResult read = mvc.get().uri("/users/me").cookie(session, csrf).exchange();
+        MvcTestResult change = mvc.post().uri("/accounts").cookie(session, csrf).header("X-XSRF-TOKEN", token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"type\": \"current\"}").exchange();
+
+        assertThat(read).hasStatusOk();
+        assertThat(change).hasStatus(201);
+        assertThat(csrfTokens(read)).isEmpty();
+        assertThat(csrfTokens(change)).isEmpty();
+    }
+
+    @Test
+    void loginReplacesCsrfTokenThatWasAlreadyThere() {
+        MvcTestResult login = client.logIn(email, PASSWORD, new Cookie("XSRF-TOKEN", "planted"));
+
+        assertThat(lastCsrfToken(login)).isNotBlank().isNotEqualTo("planted");
+    }
+
+    @Test
+    void failedLoginKeepsCsrfToken() {
+        MvcTestResult login = client.logIn(email, WRONG_PASSWORD, new Cookie("XSRF-TOKEN", "existing"));
+
+        assertThat(login).hasStatus(401);
+        assertThat(csrfTokens(login)).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "last_active_at = last_active_at - interval '16 minutes'",
@@ -245,5 +288,16 @@ class LoginTest {
 
     private double logins(String outcome) {
         return meters.counter("ledger.logins", "outcome", outcome).count();
+    }
+
+    private static String lastCsrfToken(MvcTestResult response) {
+        return csrfTokens(response).getLast();
+    }
+
+    private static List<String> csrfTokens(MvcTestResult response) {
+        return response.getResponse().getHeaders("Set-Cookie").stream()
+                .filter(header -> header.startsWith("XSRF-TOKEN="))
+                .map(header -> header.substring("XSRF-TOKEN=".length()).split(";", 2)[0])
+                .toList();
     }
 }
