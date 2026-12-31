@@ -38,7 +38,12 @@ export function AccountsPage() {
       )}
       {accounts && <AccountList accounts={accounts} />}
       {accounts && (
-        <p>
+        <p className="actions">
+          {accounts.length >= 2 && (
+            <Link className="button" to="/move-money">
+              {t('accounts.moveMoney')}
+            </Link>
+          )}
           <Link className="button" to="/accounts/new">
             {t('accounts.open')}
           </Link>

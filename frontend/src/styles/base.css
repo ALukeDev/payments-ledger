@@ -56,7 +56,8 @@ label {
   margin-bottom: var(--space-2);
 }
 
-input {
+input,
+select {
   width: 100%;
   padding: var(--space-2);
   font: inherit;
