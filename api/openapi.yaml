@@ -390,6 +390,55 @@ paths:
         "404":
           $ref: "#/components/responses/AccountNotFound"
 
+  /payees/check:
+    post:
+      operationId: checkPayee
+      summary: Find an account to pay, and check the name
+      description: |
+        Says whether the name matches the account's owner. Never returns the owner's name.
+        Limited to 20 checks an hour for each user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sortCode, accountNumber, name]
+              properties:
+                sortCode:
+                  $ref: "#/components/schemas/SortCode"
+                accountNumber:
+                  $ref: "#/components/schemas/AccountNumber"
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      responses:
+        "200":
+          description: The account exists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accountId, nameCheck]
+                properties:
+                  accountId:
+                    type: string
+                    format: uuid
+                  nameCheck:
+                    type: string
+                    enum: [match, no_match]
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+
   /transfers:
     post:
       operationId: sendTransfer
@@ -595,6 +644,10 @@ components:
           enum: [current]
         name:
           type: string
+        sortCode:
+          $ref: "#/components/schemas/SortCode"
+        accountNumber:
+          $ref: "#/components/schemas/AccountNumber"
         currency:
           type: string
           enum: [GBP]
@@ -610,6 +663,16 @@ components:
           type: integer
           format: int64
           description: Minor units. Zero when the account has no overdraft
+
+    SortCode:
+      type: string
+      description: Six digits, without hyphens
+      pattern: "^[0-9]{6}$"
+
+    AccountNumber:
+      type: string
+      description: Eight digits
+      pattern: "^[0-9]{8}$"
 
     Entry:
       type: object
