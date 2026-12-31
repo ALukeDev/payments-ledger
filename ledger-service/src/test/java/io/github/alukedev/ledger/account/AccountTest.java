@@ -49,7 +49,25 @@ class AccountTest {
         String id = idOf(response);
         assertThat(response).headers().hasValue("Location", "/accounts/" + id);
         assertThat(alice.get("/accounts/" + id)).hasStatusOk().bodyJson()
-                .isLenientlyEqualTo("{\"type\": \"current\", \"currency\": \"GBP\", \"balance\": 0}");
+                .isLenientlyEqualTo("""
+                        {"type": "current", "name": "Current account", "currency": "GBP",
+                         "balance": 0, "availableBalance": 0, "overdraftLimit": 0}
+                        """);
+    }
+
+    @Test
+    void opensAccountWithChosenName() {
+        MvcTestResult response = alice.post("/accounts", "{\"type\": \"current\", \"name\": \"  Holiday fund \"}");
+
+        assertThat(response).hasStatus(201).bodyJson().extractingPath("$.name").isEqualTo("Holiday fund");
+        assertThat(alice.get("/accounts")).bodyJson().extractingPath("$[*].name").isEqualTo(List.of("Holiday fund"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "123456789012345678901234567890123456789012345678901"})
+    void rejectsInvalidName(String name) {
+        assertThat(alice.post("/accounts", "{\"type\": \"current\", \"name\": \"%s\"}".formatted(name))).hasStatus(400);
+        assertThat(alice.get("/accounts")).bodyJson().extractingPath("$").asArray().isEmpty();
     }
 
     @Test
@@ -75,7 +93,8 @@ class AccountTest {
     void depositAddsBalanceAndHistory() {
         String account = open(alice);
 
-        assertThat(deposit(alice, account, 10_000)).hasStatusOk().bodyJson().extractingPath("$.balance").isEqualTo(10_000);
+        assertThat(deposit(alice, account, 10_000)).hasStatusOk().bodyJson()
+                .isLenientlyEqualTo("{\"balance\": 10000, \"availableBalance\": 10000, \"overdraftLimit\": 0}");
 
         assertThat(alice.get("/accounts/" + account + "/entries")).hasStatusOk().bodyJson()
                 .isLenientlyEqualTo("{\"entries\": [{\"type\": \"test_deposit\", \"amount\": 10000}], \"nextBefore\": null}");
