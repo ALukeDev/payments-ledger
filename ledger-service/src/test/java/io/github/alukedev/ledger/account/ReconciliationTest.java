@@ -132,6 +132,20 @@ class ReconciliationTest {
     }
 
     @Test
+    void checkpointDoesNotWaitForPayments() {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            transactions.executeWithoutResult(transaction -> {
+                jdbc.sql("SELECT id FROM accounts WHERE id = :account FOR UPDATE")
+                        .param("account", account).query(UUID.class).single();
+                Future<?> move = executor.submit(this::checkpointEverythingSoFar);
+                assertThat(move).succeedsWithin(Duration.ofSeconds(10));
+            });
+        }
+
+        assertThat(checkpoint()).isEqualTo(10_000);
+    }
+
+    @Test
     void historyCheckFindsChangesToOldEntries() {
         checkpointEverythingSoFar();
         reconciliation.checkHistory();
