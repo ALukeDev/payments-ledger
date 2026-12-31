@@ -19,13 +19,17 @@ const listeners = new Set<() => void>();
 
 export function savePayment(userId: string, details: PaymentDetails): PendingPayment | null {
   const payment = { ...details, userId, key: crypto.randomUUID(), createdAt: Date.now() };
+  return storePayment(payment) ? payment : null;
+}
+
+export function storePayment(payment: PendingPayment): boolean {
   try {
     sessionStorage.setItem(storageKey, JSON.stringify(payment));
   } catch {
-    return null;
+    return false;
   }
   notify();
-  return payment;
+  return true;
 }
 
 export function findPayment(userId: string): PendingPayment | null {

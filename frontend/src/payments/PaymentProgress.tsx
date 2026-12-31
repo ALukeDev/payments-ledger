@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { formatMoney } from '../money';
+import { EnterPasswordAgain } from '../pages/EnterPasswordAgain';
 import { Outcome } from '../pages/Outcome';
 import { accountsKey } from '../queries';
-import { forgetPayment, type PendingPayment } from './pendingPayment';
+import { forgetPayment, storePayment, type PendingPayment } from './pendingPayment';
 import { sendPayment, type Answer } from './sendPayment';
 
 const retryDelays = [1_000, 2_000, 4_000, 8_000, 15_000];
@@ -65,6 +66,24 @@ export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
     to: payment.toName,
   };
 
+  if (progress === 'password-needed') {
+    return (
+      <EnterPasswordAgain
+        cancelLabel={t('payment.doNotSend')}
+        onCancel={onStartAgain}
+        onAccepted={() => {
+          if (!storePayment(payment)) {
+            return t('moveMoney.notSaved');
+          }
+          setProgress('sending');
+          setRound(round + 1);
+          return null;
+        }}
+      >
+        <p>{t('payment.passwordNeeded', names)}</p>
+      </EnterPasswordAgain>
+    );
+  }
   if (progress === 'sent') {
     return (
       <Outcome title={t('payment.sentTitle')} tone="success">

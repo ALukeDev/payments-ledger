@@ -166,7 +166,9 @@
     "cannotTellTitle": "We can't tell whether this payment was sent",
     "cannotTell": "Check the history of {{from}} for a payment of {{amount}} before you send it again.",
     "checkHistory": "Check the history of {{from}}",
-    "backToAccounts": "Back to your accounts"
+    "backToAccounts": "Back to your accounts",
+    "passwordNeeded": "You haven't paid {{to}} before. Nothing has been sent yet. Enter your password to send {{amount}} from {{from}}.",
+    "doNotSend": "Don't send"
   },
   "openAccount": {
     "title": "Open an account",
@@ -184,5 +186,13 @@
     "title": "We couldn't reach the bank",
     "body": "Check your connection and try again.",
     "retry": "Try again"
+  },
+  "enterPassword": {
+    "title": "Enter your password again",
+    "password": "Password",
+    "submit": "Continue",
+    "sending": "Checking your password…",
+    "incorrect": "That password isn't right. Try again.",
+    "noReply": "We couldn't reach the bank to check your password. Try again."
   }
 }
