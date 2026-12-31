@@ -1,7 +1,9 @@
-import { redirect, type LoaderFunctionArgs } from 'react-router';
+import { redirect, useRouteLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { get, type GetResponse } from './api/client';
 
 export type CurrentUser = GetResponse<'/users/me'>;
+
+export const signedInRouteId = 'signed-in';
 
 export class BankUnreachable extends Error {}
 
@@ -14,4 +16,8 @@ export async function requireUser({ request }: LoaderFunctionArgs): Promise<Curr
     throw redirect('/login');
   }
   throw new BankUnreachable();
+}
+
+export function useCurrentUser(): CurrentUser {
+  return useRouteLoaderData<CurrentUser>(signedInRouteId)!;
 }

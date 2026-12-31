@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
 import { useLinkToken } from '../linkToken';
+import { tellOtherTabs } from '../sessionChanges';
 import { NewPasswordField } from './NewPasswordField';
 import { Outcome } from './Outcome';
 
@@ -38,6 +39,7 @@ function CompletePasswordReset({ token }: { token: string }) {
     const result = await post('/password-resets/complete', { token, password });
 
     if (result.kind === 'ok') {
+      tellOtherTabs();
       setPassword('');
       setStatus('changed');
     } else if (result.kind === 'no-reply') {

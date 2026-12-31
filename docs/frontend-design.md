@@ -188,7 +188,7 @@ The page lists each account's name and balance, and is refreshed when it is open
 - **Failed reads are not retried silently.** The user is told at once and chooses when to try again.
 - **Nothing refreshes unless the user does something.** Polling, and refreshing when the connection returns, would keep an abandoned session alive. They wait until the service can tell background requests apart (section 5).
 - **Fetched data lives only as long as the signed-in pages.** Logging out discards it, so the next person on the device cannot see it.
-- **Known gap:** if a different user logs in from another tab, this tab keeps the first user's name until it is reloaded, while a refresh shows the second user's accounts. It must be closed before payments are added.
+- **Changes in another tab.** Tabs share one session. A tab that logs in, logs out or resets a password tells the others, and each asks the service who is logged in. A tab whose user has changed starts again with nothing kept from the last one. Messages stored in the tab's history, such as "Holiday is open", show only to the user they were written for. The message between tabs only says that something changed, so a tab never trusts another about who the user is.
 
 ### The account page
 

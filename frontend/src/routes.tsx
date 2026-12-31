@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router';
-import { requireUser } from './auth';
+import { requireUser, signedInRouteId } from './auth';
 import { AccountPage } from './pages/AccountPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { CompletePasswordResetPage } from './pages/CompletePasswordResetPage';
@@ -22,7 +22,7 @@ export const routes: RouteObject[] = [
       { path: 'password-reset', element: <RequestPasswordResetPage /> },
       { path: 'password-reset/complete', element: <CompletePasswordResetPage /> },
       {
-        id: 'signed-in',
+        id: signedInRouteId,
         loader: requireUser,
         element: <SignedInLayout />,
         errorElement: <ErrorPage />,

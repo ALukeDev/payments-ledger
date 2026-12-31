@@ -1,16 +1,23 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useLoaderData, useNavigate } from 'react-router';
+import { Outlet, useLoaderData, useNavigate, useRevalidator } from 'react-router';
 import { del } from '../api/client';
 import type { CurrentUser } from '../auth';
 import { createQueryClient } from '../queries';
+import { tellOtherTabs, useSessionChangedElsewhere } from '../sessionChanges';
 import type { LogInState } from './LogInPage';
 
 export function SignedInLayout() {
+  const user = useLoaderData<CurrentUser>();
+  const { revalidate } = useRevalidator();
+  useSessionChangedElsewhere(useCallback(() => void revalidate(), [revalidate]));
+  return <SignedIn key={user.id} user={user} />;
+}
+
+function SignedIn({ user }: { user: CurrentUser }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const user = useLoaderData<CurrentUser>();
   const [queryClient] = useState(() => createQueryClient(() => void navigate('/login', { replace: true })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,6 +27,7 @@ export function SignedInLayout() {
     setError('');
     const result = await del(where === 'here' ? '/sessions/current' : '/sessions');
     if (result.kind === 'ok' || (result.kind === 'problem' && result.status === 401)) {
+      tellOtherTabs();
       await navigate('/login', { replace: true, state: { loggedOut: where } satisfies LogInState });
       return;
     }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
+import { useCurrentUser } from '../auth';
 import { accountsKey } from '../queries';
 import type { AccountsState } from './AccountsPage';
 import { Outcome } from './Outcome';
@@ -14,6 +15,7 @@ export function OpenAccountPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useCurrentUser();
   const [name, setName] = useState('');
   const [status, setStatus] = useState<Status>('editing');
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function OpenAccountPage() {
 
     if (result.kind === 'ok') {
       queryClient.removeQueries({ queryKey: accountsKey });
-      await navigate('/', { replace: true, state: { opened: chosenName } satisfies AccountsState });
+      await navigate('/', { replace: true, state: { opened: chosenName, userId: user.id } satisfies AccountsState });
     } else if (result.kind === 'no-reply') {
       queryClient.removeQueries({ queryKey: accountsKey });
       setStatus('unknown');
