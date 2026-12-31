@@ -45,7 +45,17 @@ export const mockAccounts: Account[] = [
 ];
 
 function mockAccount(id: string, name: string, balance: number): Account {
-  return { id, type: 'current', name, currency: 'GBP', balance, availableBalance: balance, overdraftLimit: 0 };
+  return {
+    id,
+    type: 'current',
+    name,
+    sortCode: '999999',
+    accountNumber: id.replace(/\D/g, '').slice(-8).padStart(8, '0'),
+    currency: 'GBP',
+    balance,
+    availableBalance: balance,
+    overdraftLimit: 0,
+  };
 }
 
 export const mockEntries: Entry[] = [
