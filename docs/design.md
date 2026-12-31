@@ -94,6 +94,8 @@ flowchart LR
 
 **Notifications service.** Has its own database and no direct access to the ledger's. It can be slow or unavailable without affecting payments.
 
+The two services share no code. The notifications service has its own copy of the event's shape, with only the fields it uses, so either service can be changed and released without the other.
+
 ### Modules in the ledger service
 
 Each package owns its tables and keeps its classes package-private. Another package gets only the few public methods it needs.
@@ -139,6 +141,12 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | `trusted_devices` | token_hash, user_id, created_at, last_used_at, expires_at | One row per browser that has logged in. Only a hash of the token is stored |
 | `password_reset_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
 | `external_payments` | transfer_id, sort_code, account_number, payee_name, bank_reference | Added with external transfers |
+
+The notifications service has its own database with one table:
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at | One per payment, for the receiving account. Unique on event_id |
 
 ### Balances
 
@@ -304,13 +312,13 @@ Every second, each instance of the ledger service runs the relay:
 
 
 - **Delivery** is at least once. The relay may publish an event twice if it stops before recording success.
-- **Duplicates** are handled by consumers, which store processed event IDs and skip repeats.
+- **Duplicates** are handled by consumers, which store the event ID with their result and skip repeats.
 - **Finding unpublished events** relies on `published_at` being empty, not on remembering the last event ID. IDs are assigned on insert, but a row only becomes visible on commit. A transfer that commits late would have a lower ID than one already published, and a relay that only looked past the last ID would never send it.
 - **Ordering** uses the transfer ID as the Kafka message key, so events for one transfer stay in order. An account ID would not work as well: a transfer has two accounts and a message has one key, and a busy account would overload one partition.
 - **One event per key at a time.** If a batch holds two events for the same transfer, only the first is sent. The second waits until the first is recorded as published, so a failed send cannot put them out of order.
 - **One bad event** that Kafka refuses, for example because it is too large, holds back only its own transfer. Others in the batch are still published.
 - **Kafka outages** end the run after 5 to 15 seconds. The next run tries again, and nothing is lost.
-- **Consumer failures** are retried with a growing delay, then moved to a dead-letter topic with an alert.
+- **Consumer failures** depend on the cause. See "The notifications consumer" below.
 - **Personal data** is left out of events, which carry IDs, amounts and statuses only. Event contents are not logged when a send fails.
 - **Published events** are deleted after 7 days.
 
@@ -321,6 +329,24 @@ The `event_id` and `event_type` headers identify each message, so a consumer can
 **Why a fixed rate.** All jobs with a fixed delay share one thread, so a slow reconciliation would stop events being published, and a Kafka outage would hold up every other job. Fixed-rate runs each get their own thread. They can overlap, and the lock makes the extra run stop.
 
 **Topic.** Locally, Kafka creates the topic on first use with 6 partitions. In production it would be created in advance, with 3 replicas. Changing the number of partitions later moves keys between partitions, so order is not guaranteed across the change.
+
+### The notifications consumer
+
+The notifications service turns each payment event into a notification for the receiving account. Test deposits and event types it does not know are ignored, so the ledger can add events without breaking it.
+
+**Duplicates.** The event ID is stored on the notification itself, so there is no moment when one is saved without the other. The service checks for the ID first, and a unique constraint catches two instances handling the same event at once. The one that loses fails, tries again and finds the event already handled.
+
+**Failures.** What happens depends on whether trying again could help:
+
+| Cause | Response |
+|---|---|
+| The event cannot be read | Move it to `ledger.transfers-dlt` straight away |
+| The notifications database is down | Keep trying, up to 30 seconds apart, until it returns |
+| Anything else | Try 4 more times over 15 seconds, then move it to `ledger.transfers-dlt` |
+
+A failing event blocks later ones on its partition, which is why unreadable events are not retried. A database outage is different: every event would fail, so giving up would move them all to the dead-letter topic and someone would have to replay them. Waiting costs nothing, because Kafka keeps the events.
+
+**Sending emails** is not built yet. It depends on open question 2.
 
 ## 8. Security
 
@@ -421,6 +447,7 @@ Rate limits sit in two layers:
 |---|---|---|
 | Kafka unavailable | Transfers continue, notifications are delayed | Outbox builds up and is published on recovery |
 | Notifications unavailable | Transfers continue | Consumer resumes from its last position |
+| Notifications database unavailable | Notifications are delayed | Consumer retries the same event until the database returns |
 | Ledger stops mid-transfer | Transaction rolls back | Client retries with the same key |
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
 | Postgres unavailable | Transfers stop | Return `503` with `Retry-After: 10`, client retries with the same key |
@@ -451,7 +478,8 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |
 | Events published and failed | Shows events that Kafka keeps refusing |
-| Kafka consumer lag | Shows notifications falling behind |
+| Events moved to the dead-letter topic | Any value above zero needs a person to look |
+| Kafka consumer lag | Shows notifications falling behind. The consumer reports its own lag, so this stops when the service does. In production it would be read from Kafka instead |
 | Reconciliation differences | Any value above zero is an incident |
 | Lock wait time and deadlocks | Shows contention on busy accounts |
 | Age of oldest pending external transfer | Shows payments needing attention |
@@ -471,7 +499,8 @@ Liveness and readiness report on the instance itself and leave out shared depend
 | Build | Gradle | Maven | Suits a repository with several services |
 | Database | PostgreSQL | MongoDB | Transactions, row locks and constraints |
 | Migrations | Flyway | Liquibase | Plain SQL files |
-| Data access | `JdbcClient` | JPA/Hibernate | Keeps locking and transactions visible |
+| Data access, ledger | `JdbcClient` | JPA/Hibernate | Keeps locking and transactions visible |
+| Data access, notifications | JPA/Hibernate | `JdbcClient` | Simple inserts and lookups with no locking to control |
 | Messaging | Kafka | SNS and SQS | Independent consumers and replay |
 | Sessions | Postgres | Redis | Fast enough with one fewer system to run. Move if load tests show a need |
 | Monitoring | OpenTelemetry, with Grafana locally | Datadog | Open standard that works with many vendors |

@@ -1,0 +1,58 @@
+package io.github.alukedev.notifications;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
+import org.hibernate.annotations.UuidGenerator;
+
+@Entity
+@Table(name = "notifications")
+class Notification {
+
+    @Id
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    private UUID id;
+
+    private UUID eventId;
+    private UUID accountId;
+    private UUID transferId;
+    private long amount;
+    private String currency;
+    private Instant completedAt;
+    private Instant createdAt;
+
+    protected Notification() {
+    }
+
+    Notification(UUID eventId, TransferCompleted transfer, Instant now) {
+        this.eventId = eventId;
+        this.accountId = transfer.toAccountId();
+        this.transferId = transfer.transferId();
+        this.amount = transfer.amount();
+        this.currency = transfer.currency();
+        this.completedAt = transfer.completedAt();
+        this.createdAt = now;
+    }
+
+    UUID accountId() {
+        return accountId;
+    }
+
+    UUID transferId() {
+        return transferId;
+    }
+
+    long amount() {
+        return amount;
+    }
+
+    String currency() {
+        return currency;
+    }
+
+    Instant completedAt() {
+        return completedAt;
+    }
+}

@@ -1,0 +1,24 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/notifications
+    username: notifications
+    password: notifications
+  kafka:
+    bootstrap-servers: localhost:9092
+
+management:
+  opentelemetry:
+    otlp:
+      endpoint: http://localhost:4318
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: http://localhost:4318/v1/metrics
+        step: 10s
+  tracing:
+    sampling:
+      probability: 1.0

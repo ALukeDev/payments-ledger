@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    hikari:
+      connection-timeout: 250
+
+notifications:
+  retry:
+    first-delay: 50ms
+    longest-delay: 500ms
