@@ -47,8 +47,18 @@ test('pays someone whose name matches', async () => {
   await user.click(screen.getByRole('button', { name: 'Send money' }));
   expect(await screen.findByText('£25.50 moved from Current account to Grace Hopper.')).toBeVisible();
   expect(requests.payments).toEqual([
-    { fromAccountId: mockAccounts[0]!.id, toAccountId: mockOtherAccountId, amount: 2550, currency: 'GBP' },
+    {
+      fromAccountId: mockAccounts[0]!.id,
+      toAccountId: mockOtherAccountId,
+      amount: 2550,
+      currency: 'GBP',
+      payeeName: 'Grace Hopper',
+    },
   ]);
+
+  await user.click(screen.getByRole('link', { name: 'Back to your accounts' }));
+  await user.click(await screen.findByRole('link', { name: 'Current account' }));
+  expect(await screen.findByText('Payment to Grace Hopper')).toBeVisible();
 });
 
 test('warns when the name does not match, and keeps the details to correct', async () => {

@@ -91,6 +91,17 @@ class LedgerIntegrityTest {
     }
 
     @Test
+    void onlyPaymentsHavePayeeName() {
+        assertThatThrownBy(() -> jdbc.sql("""
+                        INSERT INTO transfers
+                            (type, from_account_id, to_account_id, amount, currency, payee_name, created_at)
+                        VALUES ('test_deposit', :from, :to, 500, 'GBP', 'Grace', now())
+                        """)
+                .param("from", funding).param("to", account).update())
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("transfers_payee_name_check");
+    }
+
+    @Test
     void entriesCannotBeChangedOrDeleted() {
         assertThatThrownBy(() -> jdbc.sql("UPDATE entries SET amount = amount * 2 WHERE account_id = :account")
                 .param("account", account).update())

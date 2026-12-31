@@ -4,6 +4,7 @@ import static io.github.alukedev.ledger.database.Timestamps.utc;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -33,10 +34,18 @@ class TransferRepository {
                 .single();
     }
 
-    UUID record(TransferType type, UUID fromAccountId, UUID toAccountId, long amount, String currency, Instant now) {
+    UUID record(
+            TransferType type,
+            UUID fromAccountId,
+            UUID toAccountId,
+            long amount,
+            String currency,
+            @Nullable String payeeName,
+            Instant now) {
         UUID transferId = jdbc.sql("""
-                        INSERT INTO transfers (type, from_account_id, to_account_id, amount, currency, created_at)
-                        VALUES (:type, :from, :to, :amount, :currency, :now)
+                        INSERT INTO transfers
+                            (type, from_account_id, to_account_id, amount, currency, payee_name, created_at)
+                        VALUES (:type, :from, :to, :amount, :currency, :payeeName, :now)
                         RETURNING id
                         """)
                 .param("type", type.value())
@@ -44,6 +53,7 @@ class TransferRepository {
                 .param("to", toAccountId)
                 .param("amount", amount)
                 .param("currency", currency)
+                .param("payeeName", payeeName)
                 .param("now", utc(now))
                 .query(UUID.class)
                 .single();
