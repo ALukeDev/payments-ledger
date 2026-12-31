@@ -22,27 +22,60 @@ export const rateLimitedEmail = 'busy@example.com';
 const csrfToken = 'mock-csrf-token';
 const csrfCookie = `XSRF-TOKEN=${csrfToken}; Path=/; SameSite=Strict`;
 
-export function createHandlers({ loggedIn = false } = {}) {
-  const usedTokens = new Set<string>([mockTokens.used]);
-  let session = loggedIn;
+function isValidNewPassword(password: string): boolean {
+  return password.trim() !== '' && password.length >= 15 && password.length <= 128;
+}
 
+export function createHandlers({ loggedIn = false } = {}) {
+  const usedRegistrationTokens = new Set<string>([mockTokens.used]);
+  const usedResetTokens = new Set<string>([mockTokens.used]);
+  let session = loggedIn;
+  let currentPassword: string = mockUser.password;
 
   return [
     http.post<never, PostBody<'/registrations'>>('/api/registrations', () => new HttpResponse(null, { status: 202 })),
 
     http.post<never, PostBody<'/registrations/complete'>>('/api/registrations/complete', async ({ request }) => {
-      const { token, password } = await request.json();
-      if (usedTokens.has(token)) {
+      const { token, name, password } = await request.json();
+      if (!name.trim() || !isValidNewPassword(password)) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      if (usedRegistrationTokens.has(token)) {
         return problem(410, 'registration_link_invalid');
       }
       if (password === breachedPassword) {
         return problem(422, 'password_breached');
       }
-      usedTokens.add(token);
+      usedRegistrationTokens.add(token);
       if (token === mockTokens.lostReply) {
         return HttpResponse.error();
       }
       return new HttpResponse(null, { status: 201 });
+    }),
+
+    http.post<never, PostBody<'/password-resets'>>(
+      '/api/password-resets',
+      () => new HttpResponse(null, { status: 202 }),
+    ),
+
+    http.post<never, PostBody<'/password-resets/complete'>>('/api/password-resets/complete', async ({ request }) => {
+      const { token, password } = await request.json();
+      if (!isValidNewPassword(password)) {
+        return new HttpResponse(null, { status: 400 });
+      }
+      if (usedResetTokens.has(token)) {
+        return problem(410, 'password_reset_link_invalid');
+      }
+      if (password === breachedPassword) {
+        return problem(422, 'password_breached');
+      }
+      usedResetTokens.add(token);
+      currentPassword = password;
+      session = false;
+      if (token === mockTokens.lostReply) {
+        return HttpResponse.error();
+      }
+      return new HttpResponse(null, { status: 204 });
     }),
 
     http.post<never, PostBody<'/sessions'>>('/api/sessions', async ({ request }) => {
@@ -50,7 +83,7 @@ export function createHandlers({ loggedIn = false } = {}) {
       if (email === rateLimitedEmail) {
         return problem(429, 'too_many_attempts');
       }
-      if (email !== mockUser.email || password !== mockUser.password) {
+      if (email !== mockUser.email || password !== currentPassword) {
         return problem(401, 'login_failed');
       }
       session = true;
