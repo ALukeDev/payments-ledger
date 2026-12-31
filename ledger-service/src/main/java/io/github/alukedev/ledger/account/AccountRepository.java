@@ -74,6 +74,13 @@ class AccountRepository {
                 .optional();
     }
 
+    Optional<UUID> findOwner(UUID accountId) {
+        return jdbc.sql("SELECT user_id FROM accounts WHERE id = :id AND user_id IS NOT NULL")
+                .param("id", accountId)
+                .query(UUID.class)
+                .optional();
+    }
+
     Optional<LockedAccount> lockCustomerAccount(UUID accountId) {
         return jdbc.sql("""
                         SELECT id, type, user_id, currency, balance FROM accounts
