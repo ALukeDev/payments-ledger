@@ -365,6 +365,8 @@ Every second, each instance of the notifications service:
 
 **Why `SKIP LOCKED` here and an advisory lock in the relay.** Emails do not depend on each other, so instances can share the work. The relay has to keep each transfer's events in order.
 
+**Clean-up.** Notifications are deleted 30 days after the payment, once the email is sent or given up on. This has to be longer than Kafka keeps events, which is 7 days by default. If a notification went first and its event were read again, the person would be emailed again.
+
 **Contents.** The email gives the amount and time only. It does not name the sender, and it has no link, so users do not learn to trust links in payment emails.
 
 ## 8. Security
@@ -526,6 +528,22 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Age of oldest pending external transfer | Shows payments needing attention |
 
 A trace follows each payment from the request to the email. The trace normally ends with the request, because the relay and the email sender run later on other threads. So its ID is stored with the work: on the outbox row, then in a Kafka header, then on the notification. Each step carries on that trace. A trace can therefore last for hours if an email is retried.
+
+### Alerts
+
+The alert rules are in [`grafana/alerts.yaml`](../grafana/alerts.yaml) and are loaded with the dashboard. Each one means that a person has something to do, and says what.
+
+| Alert | Fires when |
+|---|---|
+| Transfer events are not being published | The oldest event has waited over a minute, for a minute |
+| The ledger does not reconcile | Entries do not sum to zero, or any cached balance is wrong |
+| Transfer events were set aside | Anything reaches the dead-letter topic |
+| Payment emails were given up on | Any email is abandoned |
+| A service has stopped reporting, one rule for each service | No metrics for two minutes, for two more |
+
+The last pair matters most. A service that is down sends no metrics, so without them every other alert would stay quiet at the worst moment. Counters for rare events start at zero, because a counter that first appears at 1 does not look like an increase.
+
+Nobody is notified yet. That needs a contact point, which is set per environment.
 
 ### Health checks
 
