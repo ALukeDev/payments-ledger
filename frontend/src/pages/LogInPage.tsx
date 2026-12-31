@@ -78,6 +78,9 @@ export function LogInPage() {
         </button>
       </form>
       <p>
+        <Link to="/password-reset">{t('logIn.forgotPassword')}</Link>
+      </p>
+      <p>
         <Link to="/register">{t('logIn.createAccount')}</Link>
       </p>
     </>

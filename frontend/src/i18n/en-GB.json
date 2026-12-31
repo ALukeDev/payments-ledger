@@ -10,7 +10,7 @@
     "submit": "Send link",
     "sending": "Sending…",
     "sentTitle": "Check your email",
-    "sent": "We've sent an email to {{email}}. Open the link in it to continue.",
+    "sent": "Check your inbox at {{email}} for a link to continue.",
     "noReply": "We couldn't reach the bank. Check your connection and try again.",
     "haveAccount": "Already have an account? <0>Log in</0>"
   },
@@ -18,7 +18,6 @@
     "title": "Finish creating your account",
     "name": "Your name",
     "password": "Choose a password",
-    "passwordHint": "At least 15 characters. A short phrase of several words is easy to remember.",
     "submit": "Create account",
     "submitting": "Creating your account…",
     "createdTitle": "Your account is ready",
@@ -34,6 +33,9 @@
     "noReply": "We couldn't reach the bank, so your account may not have been created. Try again.",
     "invalid": "Check your name and password, then try again."
   },
+  "newPassword": {
+    "hint": "At least 15 characters. A short phrase of several words is easy to remember."
+  },
   "logIn": {
     "title": "Log in",
     "email": "Email address",
@@ -44,7 +46,39 @@
     "noReply": "We couldn't reach the bank. Check your connection and try again.",
     "loggedOut": "You've logged out.",
     "loggedOutEverywhere": "You've logged out on every device.",
-    "createAccount": "Create an account"
+    "createAccount": "Create an account",
+    "forgotPassword": "Forgot your password?"
+  },
+  "requestPasswordReset": {
+    "title": "Reset your password",
+    "intro": "Enter your email address and we'll send a link to choose a new password if it has an account.",
+    "email": "Email address",
+    "submit": "Send link",
+    "sending": "Sending…",
+    "sentTitle": "Check your email",
+    "sent": "If {{email}} has an account, you'll get a link to choose a new password.",
+    "notArrived": "If nothing arrives, check your spam folder, or wait a minute and try again.",
+    "tryAgain": "Try again",
+    "noReply": "We couldn't reach the bank. Check your connection and try again.",
+    "backToLogIn": "Back to log in"
+  },
+  "completePasswordReset": {
+    "title": "Choose a new password",
+    "password": "New password",
+    "submit": "Change password",
+    "submitting": "Changing your password…",
+    "changedTitle": "Your password has changed",
+    "changed": "You've been logged out on every device. Log in with your new password.",
+    "logIn": "Log in",
+    "requestLink": "Request a new link",
+    "missingTitle": "This link is incomplete",
+    "missing": "Open the link from your email again, or request a new one.",
+    "linkInvalidTitle": "This link has expired or has been used",
+    "linkInvalid": "Request a new link, or log in if you have already changed your password.",
+    "maybeChangedTitle": "Your password may already have changed",
+    "maybeChanged": "Try logging in with the new password you entered first. If that doesn't work, request a new link.",
+    "noReply": "We couldn't reach the bank, so your password may not have changed. Try again.",
+    "invalid": "Check your password, then try again."
   },
   "errors": {
     "password_breached": "This password has appeared in a data breach. Choose a different one.",
