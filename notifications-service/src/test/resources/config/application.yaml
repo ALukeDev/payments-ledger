@@ -2,8 +2,15 @@ spring:
   datasource:
     hikari:
       connection-timeout: 250
+  mail:
+    host: localhost
 
 notifications:
+  ledger:
+    token: test-service-token
+  email:
+    from: no-reply@ledger.test
+    interval: 1h
   retry:
     first-delay: 50ms
     longest-delay: 500ms
