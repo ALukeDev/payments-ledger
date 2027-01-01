@@ -1,8 +1,8 @@
-const maximumPence = 100_000_000;
+const largestPaymentPence = 100_000_000;
 
 export type ParsedAmount = { pence: number } | { problem: 'invalid' | 'zero' | 'tooLarge' };
 
-export function parsePounds(text: string): ParsedAmount {
+export function parsePounds(text: string, maximumPence = largestPaymentPence): ParsedAmount {
   const match = /^£?\s*(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!match?.[1]) {
     return { problem: 'invalid' };

@@ -127,7 +127,9 @@
     "olderUnavailable": "We couldn't load older entries. Try again.",
     "missingTitle": "We couldn't find this account",
     "missing": "Check the address, or choose one of your accounts.",
-    "numbers": "Sort code {{sortCode}}, account number {{accountNumber}}"
+    "numbers": "Sort code {{sortCode}}, account number {{accountNumber}}",
+    "addTestMoney": "Add test money",
+    "added": "{{amount}} of test money added."
   },
   "entryTypes": {
     "testDeposit": "Test deposit",
@@ -187,6 +189,24 @@
     "unknown": "We couldn't reach the bank to confirm. Check your accounts before you try again, so you don't open it twice.",
     "checkAccounts": "Check your accounts",
     "back": "Back to your accounts"
+  },
+  "addTestMoney": {
+    "title": "Add test money",
+    "intro": "This bank is fictional, so you can give {{name}} some money to try it out.",
+    "introUnnamed": "This bank is fictional, so you can give your account some money to try it out.",
+    "amountHint": "In pounds, up to £10,000.",
+    "amountProblems": {
+      "invalid": "Enter an amount in pounds, such as 25 or 25.50.",
+      "zero": "Enter an amount of at least £0.01.",
+      "tooLarge": "The most you can add at once is £10,000."
+    },
+    "submit": "Add money",
+    "submitting": "Adding money…",
+    "turnedOff": "Test money isn't available on this site.",
+    "unknownTitle": "The money may already have been added",
+    "unknown": "We couldn't reach the bank to confirm. Check the account's history before you try again, so you don't add it twice.",
+    "checkHistory": "Check the history",
+    "back": "Back to the account"
   },
   "errorPage": {
     "title": "We couldn't reach the bank",

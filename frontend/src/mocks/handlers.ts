@@ -218,6 +218,29 @@ export function createHandlers({
       return HttpResponse.json<Account>(account, { status: 201, headers: { Location: `/api/accounts/${account.id}` } });
     }),
 
+    http.post<{ id: string }, PostBody<'/accounts/{id}/test-deposits'>>(
+      '/api/accounts/:id/test-deposits',
+      async ({ params, request }) => {
+        const refused = refuseChange(request);
+        if (refused) {
+          return refused;
+        }
+        const { amount } = await request.json();
+        if (!Number.isInteger(amount) || amount < 1 || amount > 1_000_000) {
+          return new HttpResponse(null, { status: 400 });
+        }
+        const found = findAccount(params.id);
+        if (found instanceof Response) {
+          return found;
+        }
+        transfers += 1;
+        addEntry(found.id, amount, { type: 'test_deposit' });
+        return amount === lostReplyAmount
+          ? HttpResponse.error()
+          : HttpResponse.json<Account>(accounts.find((account) => account.id === found.id)!);
+      },
+    ),
+
     http.post<never, PostBody<'/payees/check'>>('/api/payees/check', async ({ request }) => {
       const refused = refuseChange(request);
       if (refused) {
@@ -285,7 +308,7 @@ export function createHandlers({
       }
       paidOtherAccount ||= toOther;
       transfers += 1;
-      addEntry(from.id, -amount, payeeName?.trim());
+      addEntry(from.id, -amount, { payeeName: payeeName?.trim() });
       addEntry(toAccountId, amount);
       const transfer = { id: crypto.randomUUID(), ...details, createdAt: new Date().toISOString() };
       const reply = () => HttpResponse.json<Transfer>(transfer, { status: 201 });
@@ -316,13 +339,17 @@ export function createHandlers({
     http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
 
-  function addEntry(accountId: string, amount: number, payeeName?: string) {
+  function addEntry(
+    accountId: string,
+    amount: number,
+    { type = 'payment', payeeName }: { type?: Entry['type']; payeeName?: string | undefined } = {},
+  ) {
     accounts = accounts.map((account) =>
       account.id === accountId
         ? { ...account, balance: account.balance + amount, availableBalance: account.availableBalance + amount }
         : account,
     );
-    const entry = { ...mockEntry(transfers, 'payment', amount, payeeName), createdAt: new Date().toISOString() };
+    const entry = { ...mockEntry(transfers, type, amount, payeeName), createdAt: new Date().toISOString() };
     history.set(accountId, [entry, ...(history.get(accountId) ?? [])]);
   }
 
