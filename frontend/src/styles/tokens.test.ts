@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 
-const tokens = readFileSync('src/styles/tokens.css', 'utf8');
+const book = readFileSync('src/styles/tokens.css', 'utf8');
+const vaults = readFileSync('src/vaults/vaults.css', 'utf8');
 
 type Colour = { rgb: number[]; alpha: number };
 
-function colour(name: string): Colour {
-  const value = new RegExp(`--colour-${name}: ([^;]+);`).exec(tokens)![1]!;
+function colour(name: string, from = book): Colour {
+  const value = new RegExp(`--colour-${name}: ([^;]+);`).exec(from)![1]!;
   if (value.startsWith('#')) {
     return { rgb: [1, 3, 5].map((start) => parseInt(value.slice(start, start + 2), 16)), alpha: 1 };
   }
@@ -49,4 +50,16 @@ test.each([
 
 test.each(['border', 'focus', 'success'])('the %s colour stands out from the paper', (name) => {
   expect(contrast(colour(name), stainedPaper)).toBeGreaterThanOrEqual(3);
+});
+
+test.each([
+  ['text', 'vault-panel'],
+  ['text-muted', 'vault-panel'],
+  ['heading', 'vault-panel'],
+  ['accent', 'vault-panel'],
+  ['text', 'surface'],
+  ['error', 'surface'],
+  ['accent-text', 'accent'],
+])('in the vaults, %s can be read on %s', (name, background) => {
+  expect(contrast(colour(name, vaults), colour(background, vaults))).toBeGreaterThanOrEqual(4.5);
 });
