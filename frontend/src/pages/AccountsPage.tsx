@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { useCurrentUser } from '../auth';
 import { formatMoney } from '../money';
 import { useAccounts, type Account } from '../queries';
+import { useVaultsReady } from '../vaults/support';
 
 export type AccountsState = { opened: string; userId: string } | null;
 
@@ -12,6 +13,7 @@ export function AccountsPage() {
   const state = useLocation().state as AccountsState;
   const opened = state?.userId === user.id ? state.opened : null;
   const { data: accounts, isError, isFetching, refetch } = useAccounts();
+  const vaultsReady = useVaultsReady();
 
   return (
     <>
@@ -52,6 +54,11 @@ export function AccountsPage() {
           <Link className={accounts.length >= 1 ? 'button secondary' : 'button'} to="/accounts/new">
             {t('accounts.open')}
           </Link>
+        </p>
+      )}
+      {accounts && vaultsReady && (
+        <p>
+          <Link to="/vaults">{t('accounts.seeVaults')}</Link>
         </p>
       )}
     </>

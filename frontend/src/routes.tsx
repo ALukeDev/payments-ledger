@@ -6,7 +6,7 @@ import { AddTestMoneyPage } from './pages/AddTestMoneyPage';
 import { CompletePasswordResetPage } from './pages/CompletePasswordResetPage';
 import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
 import { ErrorPage } from './pages/ErrorPage';
-import { Layout } from './pages/Layout';
+import { Layout, vaultsHandle } from './pages/Layout';
 import { LogInPage } from './pages/LogInPage';
 import { LoggedOutLayout } from './pages/Masthead';
 import { MoveMoneyPage } from './pages/MoveMoneyPage';
@@ -15,6 +15,7 @@ import { PaySomeonePage } from './pages/PaySomeonePage';
 import { RequestLinkPage } from './pages/RequestLinkPage';
 import { RequestPasswordResetPage } from './pages/RequestPasswordResetPage';
 import { SignedInLayout } from './pages/SignedInLayout';
+import { loadVaultsPage } from './vaults/support';
 
 export const routes: RouteObject[] = [
   {
@@ -41,6 +42,11 @@ export const routes: RouteObject[] = [
           { path: 'pay-someone', element: <PaySomeonePage /> },
           { path: 'accounts/new', element: <OpenAccountPage /> },
           { path: 'accounts/:accountId', element: <AccountPage /> },
+          {
+            path: 'vaults/:accountId?',
+            handle: vaultsHandle,
+            lazy: async () => ({ Component: (await loadVaultsPage()).VaultsPage }),
+          },
           { path: 'accounts/:accountId/add-test-money', element: <AddTestMoneyPage /> },
         ],
       },
