@@ -196,9 +196,9 @@ System accounts have no cached balance. Their balance is calculated from entries
 
 Every kind of transfer goes through one component, `Ledger`, in the `account` package. Nothing else can write transfers, entries or balances.
 
-1. `lock(from, to)` locks the customer accounts with `SELECT ... FOR UPDATE`, lowest account ID first, and reads system accounts without a lock.
+1. `lock(from, to)` locks the customer accounts with one `SELECT ... ORDER BY id FOR UPDATE`, so always lowest account ID first, and reads system accounts without a lock.
 2. The caller makes its own checks on the locked accounts, such as ownership and balance.
-3. `post(type, accounts, amount, currency, payeeName)` inserts the transfer and its two entries and updates the cached balance of each customer account.
+3. `post(type, accounts, amount, currency, payeeName)` inserts the transfer and its two entries and updates the cached balance of each customer account, all in one statement.
 
 Both methods require an existing transaction and fail without one, because a lock taken outside a transaction is released straight away. `post` only accepts accounts returned by `lock`, so a caller cannot post without locking first. `post` also writes the outbox row, so every transfer type publishes its event.
 
@@ -240,13 +240,17 @@ Errors use the standard problem-detail format (RFC 9457).
 All of these steps run in one database transaction:
 
 1. Insert the idempotency key. If it already exists, compare the request hash, then return the saved response or reject the mismatch.
-2. Lock both account rows with `SELECT ... FOR UPDATE`, lowest account ID first.
-3. Check that the caller owns the sending account.
-4. Check the balance. Then, for an account the user has never paid, check that the password was entered recently.
-5. Insert the transfer and its two entries.
-6. Update both cached balances.
+2. Read whether the user has paid this account before.
+3. Lock both account rows with one `SELECT ... FOR UPDATE`, lowest account ID first.
+4. Check that the caller owns the sending account.
+5. Check the balance. Then, for an account the user has never paid, check that the password was entered recently.
+6. Insert the transfer and its two entries, and update both cached balances.
 7. Insert the event into the outbox.
 8. Save the response against the idempotency key, then commit.
+
+**Holding the locks for less time.** Payments that share an account happen one at a time, so the time its lock is held sets how many it can take. Each statement sent while holding it adds a round trip to the database. Steps 3 and 6 are single statements for that reason, and step 2 comes before the lock.
+
+Reading step 2 early is safe because the answer can only change from no to yes: payments are never deleted. At worst, someone making two first payments at once is asked for their password when they did not need to be. The balance has no such guarantee, so it is only read under the lock.
 
 An insufficient-funds response is also saved, so a retry with the same key gets the same answer. Validation and authorisation failures roll back and are not saved.
 
@@ -683,10 +687,16 @@ Fewer payments complete because refusing the rest also takes work. With the limi
 
 At 230 per second to one account, that day's machine could not quite keep up. Without the limit, 99% took under 3.3 s. With it, 99% took under 0.3 s and between 2% and 20% were refused.
 
-**Making the busy account faster** would need one of these:
+**Making the busy account faster.** The results above are from before the lock was [held for less time](#internal-transfer). That change cut the round trips made while holding it from 9 to 4. These runs alternated between the old and new versions, twice each:
 
-- **Hold the lock for less time**, by doing more of the work before taking it and by sending fewer statements. The statements in a payment take about 1 ms in total, but the lock is held for about 4 ms. Most of that is spent between the application and the database.
-- **Split a busy account's balance** over several rows. This raises the limit most, but complicates every balance check. It is only worth it for an account that is known to need it.
+| | Before | After |
+|---|---|---|
+| Most payments one account completed per second, with none refused | 211 and 234 | 344 and 356 |
+| Accepted when one account was sent 230 per second | 60% and 93% | 97% and 100% |
+| Accepted when one account was sent 460 per second | 40% and 43% | 58% and 62% |
+| Random accounts at 230 per second, 99% under | 37 and 41 ms | 19 and 22 ms |
+
+To go much further, **split a busy account's balance** over several rows. This raises the limit most, but complicates every balance check. It is only worth it for an account that is known to need it.
 
 A larger connection pool would not help. More payments would wait for the same lock.
 
