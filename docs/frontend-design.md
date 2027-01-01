@@ -61,17 +61,22 @@ The project is a portfolio piece, so the first real user is an interviewer with 
 | Accounts | List with names and balances | Hall of vault doors |
 | One account | Balance, history and send form | Inside the vault, with the pile and send form |
 
-The book opens first. The 3D mode downloads in the background and is offered once it is ready.
+The book opens first. The 3D mode downloads in the background and is offered once it is ready. A browser that cannot show 3D is not offered it. If such a browser opens the address of a vault anyway, the page says so and still shows the doors and balances as text.
 
 ### The hall
 
 The hall works like a level select in a game. The camera is fixed, and the user moves between doors and picks one. This avoids movement controls and lets each door be an ordinary button.
 
+A door is opened by pressing it in the scene, or by the link below it with the account's name and balance. The links are ordinary links, so they work from the keyboard, in a new tab and with a screen reader. When there are more doors than fit, the links scroll and the camera slides along with them. The last doorway is still blocked with rubble, and leads to opening an account.
+
+Walking through a door takes a little over a second. The page moves on after that time whether or not the scene kept up, so a slow device never traps the user.
+
 The door and room are chosen by account type, so a new type needs new artwork but no new screens. The interface never makes withdrawing harder than the account's rules do.
 
 ### The pile
 
-- The pile suggests the balance and does not count it. Larger balances add heaps, chests and rubies.
+- The pile suggests the balance and does not count it. It grows quickly at first and slowly later, so that £50 and £5,000 both look different from nothing.
+- Two chests are always in the room. The first fills between £100 and £1,000, and the second between £1,000 and £10,000. Gems appear one at a time from £2,400. Nothing large appears or vanishes at a threshold, because a chest that vanished after a small payment would look like a large loss.
 - When no dwarf is carrying anything, an empty floor always means a balance of zero. Any money at all shows at least one coin.
 - The exact balance is always shown as text.
 
@@ -82,6 +87,12 @@ Overdrafts are designed for and built later.
 - Borrowed money must visibly come from the bank, such as gold taken from the vault's walls. It is never shown as part of the user's pile.
 - Before a payment uses the overdraft, the form says so, for example "This will use £50.00 of your overdraft".
 - Messages about borrowing stay plain, because debt is not funny for someone who is struggling.
+
+### The look of the vaults
+
+The vaults are cut like gems: flat facets, purple stone, orange timber and bright gold, with no surface textures. The gold is the strongest colour in the room. The book and the vaults share their lettering and their gold.
+
+All shapes are made in code, so there are no model files to download. The colours are in `materials.ts` for the scene and in `vaults.css` for the page around it.
 
 ### The dwarfs
 
@@ -339,7 +350,9 @@ Only British English ships at first. The structure supports more.
 ### 3D
 
 - Nothing is drawn while the scene is still or the tab is hidden.
-- Frame times are measured. If they stay slow, quality drops in steps: resolution, then shadows, then the number of objects.
+- However many accounts there are, the hall uses at most five torch lights and one door light. Each light makes every pixel more expensive to draw.
+- The 3D code is a separate download of about 250 kB compressed. Pages of the book do not wait for it.
+- When dwarfs are added, frame times are measured. If they stay slow, quality drops in steps: resolution, then shadows, then the number of objects.
 - If the lowest quality is still slow, the user is offered the book.
 
 ### Live updates
@@ -414,7 +427,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
 | 3. The book | Accounts, history, safe payments and step-up prompt | Built |
-| 4. The vaults | Hall, pile and dwarfs | Nothing further |
+| 4. The vaults | Hall and pile (built), then dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Hosted, limited and monitored | Demo users needed |
 
@@ -425,10 +438,8 @@ Steps 1 to 3 were built with plain placeholder styling. The book was restyled af
 ## 15. Open questions
 
 1. What is the product called?
-2. What is the visual style of the vaults? They are 3D, so the book's flat style does not carry over directly.
-3. What counts as a large payment?
-4. How does the vault show borrowed money, and where does the account page show `availableBalance`?
-5. Which balances add each kind of treasure?
-6. How long do the shortest and longest scenes last?
-7. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
-8. Where is the demo hosted, and how often is it wiped?
+2. What counts as a large payment?
+3. How does the vault show borrowed money, and where does the account page show `availableBalance`?
+4. How long do the shortest and longest scenes last?
+5. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
+6. Where is the demo hosted, and how often is it wiped?
