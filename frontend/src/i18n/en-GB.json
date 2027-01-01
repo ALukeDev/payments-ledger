@@ -106,7 +106,17 @@
     "outOfDate": "We couldn't refresh your accounts, so these balances may be out of date.",
     "retry": "Try again",
     "moveMoney": "Move money",
-    "paySomeone": "Pay someone"
+    "paySomeone": "Pay someone",
+    "seeVaults": "See your vaults in 3D"
+  },
+  "vaults": {
+    "title": "Your vaults",
+    "doors": "Doors",
+    "places": "Leave this vault",
+    "backToHall": "Back to the hall",
+    "backToBook": "Back to the book",
+    "openInBook": "Open in the book",
+    "cannotShow": "This browser can't show the vaults in 3D. Everything in them is also in the book."
   },
   "account": {
     "title": "Your account",
