@@ -5,6 +5,7 @@ import { formatMoney } from '../money';
 import { AccountsNeeded } from '../payments/AccountsNeeded';
 import { parsePounds } from '../payments/amount';
 import { ConfirmPayment } from '../payments/ConfirmPayment';
+import { DetailList } from '../payments/DetailList';
 import { AccountSelect, TextField } from '../payments/fields';
 import { PaymentFlow } from '../payments/PaymentFlow';
 import type { PaymentDetails } from '../payments/pendingPayment';
@@ -66,13 +67,16 @@ function MoveMoneyForm({ accounts, notice, onSend }: FormProps) {
         onSend={() => onSend(toConfirm)}
         onChange={() => setToConfirm(null)}
       >
-        <p>
-          {t('moveMoney.confirm', {
-            amount: formatMoney(toConfirm.body.amount, toConfirm.body.currency, i18n.language),
-            from: toConfirm.fromName,
-            to: toConfirm.toName,
-          })}
-        </p>
+        <DetailList
+          rows={[
+            {
+              label: t('payment.amount'),
+              value: formatMoney(toConfirm.body.amount, toConfirm.body.currency, i18n.language),
+            },
+            { label: t('payment.from'), value: toConfirm.fromName },
+            { label: t('payment.to'), value: toConfirm.toName },
+          ]}
+        />
       </ConfirmPayment>
     );
   }
@@ -96,7 +100,7 @@ function MoveMoneyForm({ accounts, notice, onSend }: FormProps) {
         />
         <AccountSelect
           id="to"
-          label={t('moveMoney.to')}
+          label={t('payment.to')}
           accounts={accounts.filter((account) => account.id !== fromId)}
           value={toId}
           onChange={setToId}

@@ -8,6 +8,7 @@ import { forgetPayment, usePendingPaymentPage } from '../payments/pendingPayment
 import { createQueryClient } from '../queries';
 import { tellOtherTabs, useSessionChangedElsewhere } from '../sessionChanges';
 import type { LogInState } from './LogInPage';
+import { Masthead } from './Masthead';
 
 export function SignedInLayout() {
   const user = useLoaderData<CurrentUser>();
@@ -51,36 +52,36 @@ function SignedIn({ user }: { user: CurrentUser }) {
 
   return (
     <>
-      <header className="signed-in">
+      <Masthead>
         <p>{t('signedIn.greeting', { name: user.name })}</p>
         <div className="actions">
           <button type="button" disabled={busy} onClick={() => askToLogOut('here')}>
             {t('signedIn.logOut')}
           </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => askToLogOut('everywhere')}>
+          <button type="button" disabled={busy} onClick={() => askToLogOut('everywhere')}>
             {t('signedIn.logOutEverywhere')}
           </button>
         </div>
-        <div role="status">
-          {error && <p className="message" data-tone="error">{error}</p>}
-          {unresolvedPaymentPage && logOutToConfirm && <p className="message">{t('signedIn.paymentUnresolved')}</p>}
+      </Masthead>
+      <div role="status">
+        {error && <p className="message" data-tone="error">{error}</p>}
+        {unresolvedPaymentPage && logOutToConfirm && <p className="message">{t('signedIn.paymentUnresolved')}</p>}
+      </div>
+      {unresolvedPaymentPage && logOutToConfirm && (
+        <div className="actions">
+          <button type="button" onClick={() => void logOut(logOutToConfirm)}>
+            {t('signedIn.logOutAnyway')}
+          </button>
+          <button type="button" className="secondary" onClick={() => setLogOutToConfirm(null)}>
+            {t('signedIn.stay')}
+          </button>
         </div>
-        {unresolvedPaymentPage && logOutToConfirm && (
-          <div className="actions">
-            <button type="button" onClick={() => void logOut(logOutToConfirm)}>
-              {t('signedIn.logOutAnyway')}
-            </button>
-            <button type="button" className="secondary" onClick={() => setLogOutToConfirm(null)}>
-              {t('signedIn.stay')}
-            </button>
-          </div>
-        )}
-        {!onPaymentPage && unresolvedPaymentPage && (
-          <p className="message">
-            {t('signedIn.paymentWaiting')} <Link to={unresolvedPaymentPage}>{t('signedIn.checkPayment')}</Link>
-          </p>
-        )}
-      </header>
+      )}
+      {!onPaymentPage && unresolvedPaymentPage && (
+        <p className="message">
+          {t('signedIn.paymentWaiting')} <Link to={unresolvedPaymentPage}>{t('signedIn.checkPayment')}</Link>
+        </p>
+      )}
       <QueryClientProvider client={queryClient}>
         <Outlet />
       </QueryClientProvider>

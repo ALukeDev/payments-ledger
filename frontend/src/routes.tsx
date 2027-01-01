@@ -7,6 +7,7 @@ import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
 import { ErrorPage } from './pages/ErrorPage';
 import { Layout } from './pages/Layout';
 import { LogInPage } from './pages/LogInPage';
+import { LoggedOutLayout } from './pages/Masthead';
 import { MoveMoneyPage } from './pages/MoveMoneyPage';
 import { OpenAccountPage } from './pages/OpenAccountPage';
 import { PaySomeonePage } from './pages/PaySomeonePage';
@@ -18,11 +19,16 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { path: 'register', element: <RequestLinkPage /> },
-      { path: 'register/complete', element: <CompleteRegistrationPage /> },
-      { path: 'login', element: <LogInPage /> },
-      { path: 'password-reset', element: <RequestPasswordResetPage /> },
-      { path: 'password-reset/complete', element: <CompletePasswordResetPage /> },
+      {
+        element: <LoggedOutLayout />,
+        children: [
+          { path: 'register', element: <RequestLinkPage /> },
+          { path: 'register/complete', element: <CompleteRegistrationPage /> },
+          { path: 'login', element: <LogInPage /> },
+          { path: 'password-reset', element: <RequestPasswordResetPage /> },
+          { path: 'password-reset/complete', element: <CompletePasswordResetPage /> },
+        ],
+      },
       {
         id: signedInRouteId,
         loader: requireUser,

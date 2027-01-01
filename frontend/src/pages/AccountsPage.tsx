@@ -45,11 +45,11 @@ export function AccountsPage() {
             </Link>
           )}
           {accounts.length >= 2 && (
-            <Link className="button" to="/move-money">
+            <Link className="button secondary" to="/move-money">
               {t('accounts.moveMoney')}
             </Link>
           )}
-          <Link className="button" to="/accounts/new">
+          <Link className={accounts.length >= 1 ? 'button secondary' : 'button'} to="/accounts/new">
             {t('accounts.open')}
           </Link>
         </p>

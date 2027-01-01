@@ -37,21 +37,33 @@ function AccountDetails({ accountId }: { accountId: string }) {
       <p>
         <Link to="/">{t('account.back')}</Link>
       </p>
-      <h1>{account.data?.name ?? t('account.title')}</h1>
+      <div className="account-summary">
+        <h1>{account.data?.name ?? t('account.title')}</h1>
+        {account.data && (
+          <p className="balance">
+            {t('account.balance')}{' '}
+            <span className="amount">
+              {formatMoney(account.data.balance, account.data.currency, i18n.language)}
+            </span>
+          </p>
+        )}
+        {account.data && (
+          <p>
+            {t('account.numbers', {
+              sortCode: formatSortCode(account.data.sortCode),
+              accountNumber: account.data.accountNumber,
+            })}
+          </p>
+        )}
+      </div>
       {account.data && (
-        <p className="balance">
-          {t('account.balance')}{' '}
-          <span className="amount">
-            {formatMoney(account.data.balance, account.data.currency, i18n.language)}
-          </span>
-        </p>
-      )}
-      {account.data && (
-        <p>
-          {t('account.numbers', {
-            sortCode: formatSortCode(account.data.sortCode),
-            accountNumber: account.data.accountNumber,
-          })}
+        <p className="actions">
+          <Link className="button" to="/pay-someone">
+            {t('accounts.paySomeone')}
+          </Link>
+          <Link className="button secondary" to="/move-money">
+            {t('accounts.moveMoney')}
+          </Link>
         </p>
       )}
       <div role="status">
@@ -131,21 +143,27 @@ function History({ entries, currency, hasOlder, loadingOlder, olderFailed, showO
       <h2>{t('account.history')}</h2>
       {entries.length === 0 && <p>{t('account.noEntries')}</p>}
       {entries.length > 0 && (
-        <ul className="rows" ref={list}>
-          {entries.map((entry) => (
-            <li key={entry.id} tabIndex={-1}>
-              <span>
-                {t(`entryTypes.${labelFor(entry)}`, { name: entry.payeeName })}
-                <time className="hint" dateTime={entry.createdAt}>
-                  {formatDateTime(entry.createdAt, i18n.language)}
-                </time>
-              </span>
-              <span className="amount">
-                {formatMoney(entry.amount, currency, i18n.language, { showPlus: true })}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="history-columns" aria-hidden="true">
+            <span>{t('account.date')}</span>
+            <span>{t('account.details')}</span>
+            <span>{t('account.paidOut')}</span>
+            <span>{t('account.paidIn')}</span>
+          </div>
+          <ul className="rows history" ref={list}>
+            {entries.map((entry) => (
+              <li key={entry.id} tabIndex={-1} data-direction={entry.amount > 0 ? 'in' : 'out'}>
+                <span className="description">
+                  {t(`entryTypes.${labelFor(entry)}`, { name: entry.payeeName })}
+                </span>
+                <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt, i18n.language)}</time>
+                <span className="amount">
+                  {formatMoney(entry.amount, currency, i18n.language, { showPlus: true })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <div role="status">
         {olderFailed && (
