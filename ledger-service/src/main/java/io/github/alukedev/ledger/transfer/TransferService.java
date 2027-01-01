@@ -27,6 +27,7 @@ class TransferService {
     private final Ledger ledger;
     private final StepUp stepUp;
     private final IdempotencyKeyRepository keys;
+    private final PaymentLimiter limiter;
     private final TransactionOperations transactions;
     private final JsonMapper json;
     private final MeterRegistry meters;
@@ -35,12 +36,14 @@ class TransferService {
             Ledger ledger,
             StepUp stepUp,
             IdempotencyKeyRepository keys,
+            PaymentLimiter limiter,
             TransactionOperations transactions,
             JsonMapper json,
             MeterRegistry meters) {
         this.ledger = ledger;
         this.stepUp = stepUp;
         this.keys = keys;
+        this.limiter = limiter;
         this.transactions = transactions;
         this.json = json;
         this.meters = meters;
@@ -52,14 +55,20 @@ class TransferService {
             throw TransferProblems.sameAccount();
         }
         byte[] requestHash = request.hash();
-        return transactions.execute(transaction -> {
-            if (!keys.claim(userId, key, requestHash, Instant.now())) {
-                return replay(userId, key, requestHash);
-            }
-            StoredResponse response = transfer(session, request);
-            keys.saveResponse(userId, key, response);
-            return response;
-        });
+        try {
+            return limiter.run(request.fromAccountId(), request.toAccountId(),
+                    () -> transactions.execute(transaction -> {
+                        if (!keys.claim(userId, key, requestHash, Instant.now())) {
+                            return replay(userId, key, requestHash);
+                        }
+                        StoredResponse response = transfer(session, request);
+                        keys.saveResponse(userId, key, response);
+                        return response;
+                    }));
+        } catch (AccountBusyException e) {
+            count("account_busy");
+            throw e;
+        }
     }
 
     private StoredResponse replay(UUID userId, String key, byte[] requestHash) {
