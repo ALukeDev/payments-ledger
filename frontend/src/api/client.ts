@@ -27,8 +27,10 @@ export type PostResponse<P extends PostPath> = paths[P]['post'] extends {
   : void;
 
 type PostOptions<P extends PostPath> = paths[P]['post'] extends { parameters: { header: infer Headers } }
-  ? [options: { headers: Headers & Record<string, string>; timeout?: number }]
-  : [options?: { headers?: never; timeout?: number }];
+  ? [options: { headers: Headers & Record<string, string>; timeout?: number; path?: never }]
+  : paths[P]['post'] extends { parameters: { path: infer Values } }
+    ? [options: { headers?: never; timeout?: number; path: Values }]
+    : [options?: { headers?: never; timeout?: number; path?: never }];
 
 type GetPath = {
   [P in keyof paths]: paths[P]['get'] extends { responses: { 200: unknown } } ? P : never;
@@ -60,7 +62,7 @@ export function post<P extends PostPath>(
   ...[options]: PostOptions<P>
 ): Promise<ApiResult<PostResponse<P>>> {
   return send(
-    path,
+    fillIn(path, options?.path as UntypedOptions['path']),
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...csrfHeader(), ...options?.headers },

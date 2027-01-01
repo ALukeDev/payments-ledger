@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { requireUser, signedInRouteId } from './auth';
 import { AccountPage } from './pages/AccountPage';
 import { AccountsPage } from './pages/AccountsPage';
+import { AddTestMoneyPage } from './pages/AddTestMoneyPage';
 import { CompletePasswordResetPage } from './pages/CompletePasswordResetPage';
 import { CompleteRegistrationPage } from './pages/CompleteRegistrationPage';
 import { ErrorPage } from './pages/ErrorPage';
@@ -46,6 +47,7 @@ export const routes: RouteObject[] = [
             handle: vaultsHandle,
             lazy: async () => ({ Component: (await loadVaultsPage()).VaultsPage }),
           },
+          { path: 'accounts/:accountId/add-test-money', element: <AddTestMoneyPage /> },
         ],
       },
     ],

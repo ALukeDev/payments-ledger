@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
+import { useCurrentUser } from '../auth';
 import { formatDateTime } from '../dates';
 import { formatMoney } from '../money';
 import { formatSortCode } from '../payments/accountNumbers';
 import { isAccountMissing, useAccount, useEntries, type Entry } from '../queries';
 import { Outcome } from './Outcome';
+
+export type AccountState = { added: number; userId: string } | null;
 
 export function AccountPage() {
   const { accountId = '' } = useParams();
@@ -16,6 +19,9 @@ function AccountDetails({ accountId }: { accountId: string }) {
   const { t, i18n } = useTranslation();
   const account = useAccount(accountId);
   const history = useEntries(accountId);
+  const user = useCurrentUser();
+  const state = useLocation().state as AccountState;
+  const added = state?.userId === user.id ? state.added : null;
 
   if (isAccountMissing(account.error)) {
     return (
@@ -64,9 +70,17 @@ function AccountDetails({ accountId }: { accountId: string }) {
           <Link className="button secondary" to="/move-money">
             {t('accounts.moveMoney')}
           </Link>
+          <Link className="button secondary" to="add-test-money">
+            {t('account.addTestMoney')}
+          </Link>
         </p>
       )}
       <div role="status">
+        {account.data && added !== null && (
+          <p className="message" data-tone="success">
+            {t('account.added', { amount: formatMoney(added, account.data.currency, i18n.language) })}
+          </p>
+        )}
         {!loaded && !refreshFailed && <p>{t('account.loading')}</p>}
         {refreshFailed && (
           <p className="message" data-tone="error">
