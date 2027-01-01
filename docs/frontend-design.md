@@ -217,6 +217,13 @@ The page shows the name, balance and history of one account. It loads, fails and
 
 The user must choose a name. Opening an account has no idempotency key, so trying again after no reply could open a second one. The page therefore does not offer to try again. It says the account may already be open and sends the user to their accounts to check.
 
+### Adding test money
+
+A new account has no money, so nothing else can be tried until some is added. Each account page has an "Add test money" button, for up to £10,000 at a time.
+
+- **No reply.** Adding money has no idempotency key, so trying again could add it twice. As when opening an account, the page does not offer to try again. It sends the user to the account's history to check.
+- **Where it is turned off,** the endpoint does not exist. The button still shows, and the page says test money is not available. Every place the site is meant to run has it turned on, so the service does not have a setting to report this.
+
 ## 4. Sending a payment safely
 
 The browser creates the idempotency key. **A key belongs to one intended payment, not to a page visit.**
