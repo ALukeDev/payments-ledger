@@ -15,6 +15,8 @@ ledger:
     relay-interval: 1h
   test-deposits:
     enabled: true
+  payments:
+    longest-wait: 5s
   passwords:
     breach-check-url: http://localhost:1/range/
   registration:

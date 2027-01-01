@@ -36,6 +36,9 @@ ledger:
     device-idle-timeout: 30d
   idempotency:
     key-lifetime: 24h
+  payments:
+    at-once-per-account: 4
+    longest-wait: 250ms
   reconciliation:
     interval: 10m
     checkpoint-age: 1h

@@ -1,12 +1,14 @@
 package io.github.alukedev.ledger.transfer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.alukedev.ledger.IntegrationTest;
 import io.github.alukedev.ledger.SignedInUser;
 import io.github.alukedev.ledger.user.UserRepository;
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.support.TransactionOperations;
 
 @IntegrationTest
 class PaymentTest {
@@ -39,6 +43,9 @@ class PaymentTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private TransactionOperations transactions;
 
     private SignedInUser alice;
     private SignedInUser bob;
@@ -128,6 +135,46 @@ class PaymentTest {
         assertThat(responses.stream().map(response -> read(response, "$.id")).distinct()).hasSize(1);
         assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
         assertThat(paymentEvents()).hasSize(1);
+    }
+
+    @Test
+    void busyAccountDoesNotHoldUpOthers() throws Exception {
+        String carolAccount = open(SignedInUser.create(mvc, users, passwordEncoder));
+        List<String> keys = IntStream.range(0, 15).mapToObj(i -> newKey()).toList();
+        List<Future<MvcTestResult>> toBob = new ArrayList<>();
+        SignedInUser dave = SignedInUser.create(mvc, users, passwordEncoder);
+        String daveAccount = open(dave);
+        deposit(dave, daveAccount, 10_000);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            transactions.executeWithoutResult(transaction -> {
+                jdbc.sql("SELECT id FROM accounts WHERE id = :id::uuid FOR UPDATE").param("id", bobAccount)
+                        .query(UUID.class).single();
+                keys.forEach(key ->
+                        toBob.add(executor.submit(() -> pay(alice, key, aliceAccount, bobAccount, 100))));
+                await().pollInSameThread().during(Duration.ofSeconds(1)).until(() -> jdbc
+                        .sql("SELECT count(*) FROM pg_locks WHERE NOT granted").query(Long.class).single() == 4);
+
+                Future<MvcTestResult> other =
+                        executor.submit(() -> pay(dave, newKey(), daveAccount, carolAccount, 100));
+                assertThat(other).succeedsWithin(Duration.ofSeconds(3))
+                        .satisfies(response -> assertThat(response).hasStatus(201));
+                await().until(() -> toBob.stream().filter(Future::isDone).count() == 11);
+            });
+        }
+
+        List<String> refused = new ArrayList<>();
+        for (int i = 0; i < keys.size(); i++) {
+            MvcTestResult response = toBob.get(i).get();
+            if (response.getResponse().getStatus() != 201) {
+                assertThat(response).hasStatus(503).hasHeader("Retry-After", "1")
+                        .bodyJson().isLenientlyEqualTo("{\"code\": \"account_busy\"}");
+                refused.add(keys.get(i));
+            }
+        }
+        assertThat(refused).hasSize(11);
+        assertThat(balance(bob, bobAccount)).isEqualTo(400);
+        assertThat(pay(alice, refused.getFirst(), aliceAccount, bobAccount, 100)).hasStatus(201);
     }
 
     @Test
