@@ -675,13 +675,13 @@ Every payment that was sent succeeded, and the entries still summed to zero.
 |---|---|---|
 | Payments to that account, 99% under | 2.7 s | 0.3 s |
 | Payments to that account completed | About 230 per second | 155 to 185 per second |
-| Payments to that account refused | None | About 60% |
+| Payments to that account refused | None | 61% to 66% |
 
 Meanwhile, 99% of payments between other accounts took under 35 ms.
 
 Fewer payments complete because refusing the rest also takes work. With the limit on but a wait long enough that nothing was refused, about 230 per second completed again.
 
-At 230 per second to one account, that day's machine could not quite keep up. Without the limit, 99% took under 3.3 s. With it, 99% took under 0.3 s and between 1% and 20% were refused.
+At 230 per second to one account, that day's machine could not quite keep up. Without the limit, 99% took under 3.3 s. With it, 99% took under 0.3 s and between 2% and 20% were refused.
 
 **Making the busy account faster** would need one of these:
 
