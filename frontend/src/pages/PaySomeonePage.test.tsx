@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { problem } from '../mocks/contract';
 import { createHandlers, mockAccounts, mockOtherAccountId, mockPayee } from '../mocks/handlers';
+import { shownDetails } from '../test/details';
 import { renderAt } from '../test/render';
 import { server } from '../test/setup';
 
@@ -39,9 +40,13 @@ test('pays someone whose name matches', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Check the details' })).toHaveFocus();
   expect(screen.getByText('The name matches the account.')).toBeVisible();
-  expect(
-    screen.getByText('Send £25.50 from Current account to Grace Hopper, sort code 99-99-99, account number 12345678.'),
-  ).toBeVisible();
+  expect(shownDetails()).toEqual({
+    Amount: '£25.50',
+    From: 'Current account',
+    To: 'Grace Hopper',
+    'Sort code': '99-99-99',
+    'Account number': '12345678',
+  });
   expect(requests).toEqual({ checks: [mockPayee], payments: [] });
 
   await user.click(screen.getByRole('button', { name: 'Send money' }));
@@ -68,7 +73,9 @@ test('warns when the name does not match, and keeps the details to correct', asy
   expect(await screen.findByText(/^Greta is not the name on this account\./)).toBeVisible();
   expect(screen.queryByText(/Grace/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Send money' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Send anyway' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Change' }).nextElementSibling).toBe(
+    screen.getByRole('button', { name: 'Send anyway' }),
+  );
 
   await user.click(screen.getByRole('button', { name: 'Change' }));
   expect(await screen.findByLabelText('Their name')).toHaveValue('Greta');

@@ -15,6 +15,11 @@ export function ConfirmPayment({ children, sendLabel, discouraged = false, onSen
   const [notSaved, setNotSaved] = useState(false);
   useLayoutEffect(() => heading.current?.focus(), []);
 
+  const change = (
+    <button type="button" className={discouraged ? undefined : 'secondary'} onClick={onChange}>
+      {t('payment.change')}
+    </button>
+  );
   return (
     <>
       <h1 ref={heading} tabIndex={-1}>
@@ -29,12 +34,11 @@ export function ConfirmPayment({ children, sendLabel, discouraged = false, onSen
         )}
       </div>
       <p className="actions">
+        {discouraged && change}
         <button type="button" className={discouraged ? 'secondary' : undefined} onClick={() => setNotSaved(!onSend())}>
           {sendLabel}
         </button>
-        <button type="button" className={discouraged ? undefined : 'secondary'} onClick={onChange}>
-          {t('payment.change')}
-        </button>
+        {!discouraged && change}
       </p>
     </>
   );

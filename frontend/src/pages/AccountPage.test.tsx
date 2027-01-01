@@ -39,6 +39,8 @@ test('is reached from the list and shows the balance and history', async () => {
   expect(within(received!).getByText('Payment received')).toBeVisible();
   expect(within(received!).getByText('+£10.00')).toBeVisible();
   expect(within(deposit!).getByText('Test deposit')).toBeVisible();
+  expect(sent).toHaveAttribute('data-direction', 'out');
+  expect(received).toHaveAttribute('data-direction', 'in');
 });
 
 test('shows older entries once each and moves focus to the first of them', async () => {

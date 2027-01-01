@@ -8,6 +8,7 @@ import { formatSortCode, parseAccountNumber, parseSortCode } from '../payments/a
 import { AccountsNeeded } from '../payments/AccountsNeeded';
 import { parsePounds } from '../payments/amount';
 import { ConfirmPayment } from '../payments/ConfirmPayment';
+import { DetailList } from '../payments/DetailList';
 import { AccountSelect, TextField } from '../payments/fields';
 import { PaymentFlow } from '../payments/PaymentFlow';
 import type { PaymentDetails } from '../payments/pendingPayment';
@@ -125,20 +126,28 @@ function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
         onSend={() => onSend(details)}
         onChange={() => setToConfirm(null)}
       >
-        <p>
-          {t('paySomeone.confirm', {
-            amount: formatMoney(details.body.amount, details.body.currency, i18n.language),
-            from: details.fromName,
-            to: details.toName,
-            sortCode: formatSortCode(toConfirm.sortCode),
-            accountNumber: toConfirm.accountNumber,
-          })}
-        </p>
-        <p className="message" data-tone={toConfirm.nameMatches ? 'success' : 'error'}>
-          {toConfirm.nameMatches
-            ? t('paySomeone.nameMatches')
-            : t('paySomeone.nameDoesNotMatch', { name: details.toName })}
-        </p>
+        <DetailList
+          rows={[
+            {
+              label: t('payment.amount'),
+              value: formatMoney(details.body.amount, details.body.currency, i18n.language),
+            },
+            { label: t('payment.from'), value: details.fromName },
+            { label: t('payment.to'), value: details.toName },
+            { label: t('paySomeone.sortCode'), value: formatSortCode(toConfirm.sortCode) },
+            { label: t('paySomeone.accountNumber'), value: toConfirm.accountNumber },
+          ]}
+        />
+        {toConfirm.nameMatches ? (
+          <p className="message" data-tone="success">
+            {t('paySomeone.nameMatches')}
+          </p>
+        ) : (
+          <div className="message" data-tone="error">
+            <p className="message-title">{t('paySomeone.nameDoesNotMatchTitle')}</p>
+            <p>{t('paySomeone.nameDoesNotMatch', { name: details.toName })}</p>
+          </div>
+        )}
       </ConfirmPayment>
     );
   }
