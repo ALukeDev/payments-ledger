@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { createHandlers, lostReplyAmount, mockAccounts, mockOtherAccountId } from '../mocks/handlers';
 import { renderAt } from '../test/render';
@@ -66,6 +66,27 @@ test('money added with a lost reply is found by checking', async () => {
   await user.click(await screen.findByRole('link', { name: 'Check the history' }));
 
   expect(await screen.findByText('£63.13')).toBeVisible();
+  expect(screen.queryByText(/test money added/)).not.toBeInTheDocument();
+});
+
+test('never shows the old balance as if the money were included', async () => {
+  server.use(
+    http.post(depositsUrl, () => {
+      server.use(http.get(`/api/accounts/${accountId}`, () => HttpResponse.error()));
+    }),
+  );
+  await addMoney('25');
+
+  expect(await screen.findByText(/couldn't load this account/)).toBeVisible();
+  expect(screen.queryByText('£50.00')).not.toBeInTheDocument();
+});
+
+test('the message is not shown to the next person on the device', async () => {
+  const { router } = renderAt('/');
+  await screen.findByText('£50.00');
+  await act(() => router.navigate(`/accounts/${accountId}`, { state: { added: 2500, userId: 'someone-else' } }));
+
+  expect(await screen.findByText('£50.00')).toBeVisible();
   expect(screen.queryByText(/test money added/)).not.toBeInTheDocument();
 });
 
