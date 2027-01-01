@@ -152,8 +152,8 @@ class PaymentTest {
                         .query(UUID.class).single();
                 keys.forEach(key ->
                         toBob.add(executor.submit(() -> pay(alice, key, aliceAccount, bobAccount, 100))));
-                await().until(() -> jdbc.sql("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                        .query(Long.class).single() >= 4);
+                await().during(Duration.ofSeconds(1)).until(() -> jdbc
+                        .sql("SELECT count(*) FROM pg_locks WHERE NOT granted").query(Long.class).single() == 4);
 
                 Future<MvcTestResult> other =
                         executor.submit(() -> pay(dave, newKey(), daveAccount, carolAccount, 100));
