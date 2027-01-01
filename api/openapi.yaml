@@ -508,6 +508,19 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "503":
+          description: |
+            `account_busy` when too many payments are using one of the accounts, or `service_unavailable`.
+            Neither is stored, so send the same key again.
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /internal/accounts/{id}/contact:
     get:
