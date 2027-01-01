@@ -16,7 +16,7 @@ ledger:
   test-deposits:
     enabled: true
   payments:
-    longest-wait: 2s
+    longest-wait: 5s
   passwords:
     breach-check-url: http://localhost:1/range/
   registration:

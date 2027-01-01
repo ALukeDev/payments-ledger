@@ -113,12 +113,14 @@ class PaymentTest {
                         .query(UUID.class).single();
                 keys.forEach(key ->
                         toBob.add(executor.submit(() -> pay(alice, key, aliceAccount, bobAccount, 100))));
-                await().until(() -> toBob.stream().filter(Future::isDone).count() == 11);
+                await().until(() -> jdbc.sql("SELECT count(*) FROM pg_locks WHERE NOT granted")
+                        .query(Long.class).single() >= 4);
 
                 Future<MvcTestResult> other =
                         executor.submit(() -> pay(dave, newKey(), daveAccount, carolAccount, 100));
-                assertThat(other).succeedsWithin(Duration.ofSeconds(5))
+                assertThat(other).succeedsWithin(Duration.ofSeconds(3))
                         .satisfies(response -> assertThat(response).hasStatus(201));
+                await().until(() -> toBob.stream().filter(Future::isDone).count() == 11);
             });
         }
 
