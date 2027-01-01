@@ -42,11 +42,24 @@ class TransferRepository {
             String currency,
             @Nullable String payeeName,
             Instant now) {
-        UUID transferId = jdbc.sql("""
-                        INSERT INTO transfers
-                            (type, from_account_id, to_account_id, amount, currency, payee_name, created_at)
-                        VALUES (:type, :from, :to, :amount, :currency, :payeeName, :now)
-                        RETURNING id
+        return jdbc.sql("""
+                        WITH transfer AS (
+                            INSERT INTO transfers
+                                (type, from_account_id, to_account_id, amount, currency, payee_name, created_at)
+                            VALUES (:type, :from, :to, :amount, :currency, :payeeName, :now)
+                            RETURNING id, from_account_id, to_account_id, amount, created_at
+                        ), new_entries AS (
+                            INSERT INTO entries (transfer_id, account_id, amount, created_at)
+                            SELECT id, from_account_id, -amount, created_at FROM transfer
+                            UNION ALL
+                            SELECT id, to_account_id, amount, created_at FROM transfer
+                            RETURNING account_id, amount
+                        ), new_balances AS (
+                            UPDATE accounts SET balance = balance + new_entries.amount
+                            FROM new_entries
+                            WHERE accounts.id = new_entries.account_id AND accounts.user_id IS NOT NULL
+                        )
+                        SELECT id FROM transfer
                         """)
                 .param("type", type.value())
                 .param("from", fromAccountId)
@@ -57,16 +70,5 @@ class TransferRepository {
                 .param("now", utc(now))
                 .query(UUID.class)
                 .single();
-        jdbc.sql("""
-                        INSERT INTO entries (transfer_id, account_id, amount, created_at)
-                        VALUES (:transferId, :from, -:amount, :now), (:transferId, :to, :amount, :now)
-                        """)
-                .param("transferId", transferId)
-                .param("from", fromAccountId)
-                .param("to", toAccountId)
-                .param("amount", amount)
-                .param("now", utc(now))
-                .update();
-        return transferId;
     }
 }

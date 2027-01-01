@@ -105,15 +105,17 @@ class AccountRepository {
                 .optional();
     }
 
-    Optional<LockedAccount> lockCustomerAccount(UUID accountId) {
+    List<LockedAccount> lockCustomerAccounts(UUID one, UUID other) {
         return jdbc.sql("""
                         SELECT id, type, user_id, currency, balance FROM accounts
-                        WHERE id = :id AND user_id IS NOT NULL
+                        WHERE id IN (:one, :other) AND user_id IS NOT NULL
+                        ORDER BY id
                         FOR UPDATE
                         """)
-                .param("id", accountId)
+                .param("one", one)
+                .param("other", other)
                 .query(LOCKED_ACCOUNT)
-                .optional();
+                .list();
     }
 
     Optional<LockedAccount> findSystemAccount(UUID accountId) {
@@ -128,13 +130,6 @@ class AccountRepository {
                 .param("type", type.value())
                 .query(UUID.class)
                 .single();
-    }
-
-    void addToBalance(UUID accountId, long amount) {
-        jdbc.sql("UPDATE accounts SET balance = balance + :amount WHERE id = :id")
-                .param("amount", amount)
-                .param("id", accountId)
-                .update();
     }
 
     List<Entry> entries(UUID accountId, @Nullable UUID before, int limit) {
