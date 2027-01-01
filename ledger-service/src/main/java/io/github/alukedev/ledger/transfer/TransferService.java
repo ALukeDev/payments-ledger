@@ -83,6 +83,7 @@ class TransferService {
 
     private StoredResponse transfer(CurrentSession session, TransferRequest request) {
         UUID userId = session.userId();
+        boolean hasPaidBefore = ledger.hasPaid(userId, request.toAccountId());
         LockedAccounts locked = ledger.lock(request.fromAccountId(), request.toAccountId());
         LockedAccount from = locked.from();
         LockedAccount to = locked.to();
@@ -94,7 +95,7 @@ class TransferService {
             return new StoredResponse(HttpStatus.UNPROCESSABLE_CONTENT.value(),
                     json.writeValueAsString(TransferProblems.insufficientFunds()));
         }
-        if (!to.isOwnedBy(userId) && !ledger.hasPaid(userId, to.id())) {
+        if (!to.isOwnedBy(userId) && !hasPaidBefore) {
             stepUp.requireRecentPassword(session);
         }
 
