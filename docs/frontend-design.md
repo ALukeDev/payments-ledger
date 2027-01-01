@@ -135,12 +135,12 @@ Dwarfs follow fixed routes and do not navigate freely.
 
 ### The look of the book
 
-The book is a medieval manuscript: ledger columns on aged parchment, brown-black ink, red headings and a painted vine in the margin.
+The book is a medieval manuscript: ledger columns on aged parchment, brown-black ink and red headings.
 
 - **Medieval lettering** (Grenze Gotisch) is for headings only. Everything else, including every amount, name and warning, uses a plainer matching font (Grenze).
 - **The fonts are files on this site.** Both are under the SIL Open Font License, which allows this, and their licences sit beside them. No other site is told who visits.
 - **The painted first letter** of a page's title is styling on a whole word, so it works for any account name and a screen reader reads the word normally.
-- **The vine** repeats to fit a page of any length. It appears only where there is room beside the text, and is hidden from screen readers.
+- **The margins are plain for now.** A painted vine was tried and left out, because a repeating pattern looked printed and too busy. A better drawing can be added later without changing the pages.
 - **Text stays off the dark edges of the paper,** where its contrast would be too low.
 - **An error** has a double border and a success has a thick edge, so colour is not the only difference.
 
