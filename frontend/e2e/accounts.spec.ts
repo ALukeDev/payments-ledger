@@ -55,3 +55,20 @@ test('read the history of an account, using only the keyboard', async ({ page })
   await expect(page.getByRole('listitem').nth(50)).toBeFocused();
   await expectNoAccessibilityViolations(page);
 });
+
+test('add test money, using only the keyboard', async ({ page }) => {
+  await logIn(page);
+  await page.getByRole('link', { name: 'Holiday fund' }).click();
+  await page.getByRole('link', { name: 'Add test money' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Add test money' })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByLabel('Amount').focus();
+  await page.keyboard.type('100');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByText('£100.00 of test money added.')).toBeVisible();
+  await expect(page.getByText('£150.00')).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+});
