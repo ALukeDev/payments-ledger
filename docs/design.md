@@ -230,6 +230,7 @@ Content-Type: application/json
 | `403 Forbidden` | The password must be entered again to pay someone new, or the CSRF token is missing or wrong |
 | `404 Not Found` | Account does not exist, or the sending account is not the caller's |
 | `422 Unprocessable Content` | Insufficient funds, or the key was reused with different details |
+| `503 Service Unavailable` | Too many payments are using one of the accounts, or the database is down. Send the same key again |
 
 Errors use the standard problem-detail format (RFC 9457).
 
@@ -251,6 +252,14 @@ An insufficient-funds response is also saved, so a retry with the same key gets 
 **Simultaneous retries.** The unique constraint makes the second request wait for the first to finish. It then returns the first request's result.
 
 **Simultaneous payments.** The balance is read only after the lock is held, so the second payment sees the result of the first.
+
+**Busy accounts.** Payments that share an account wait for its lock, and each one holds a database connection while it waits. Without a limit, one busy account could take every connection and stop everyone else's payments.
+
+So before a payment opens a transaction, it needs a place on both of its accounts. Each account has 4 places, out of 10 connections. A payment waits up to 250 ms for its places, without holding a connection, and is then refused with `503` and `account_busy`. Nothing has been written at that point, so the same key can be sent again. The front end already does this for any `503`.
+
+- **The limit is kept in memory**, separately in each instance. It protects that instance's connections, which are not shared either, so the instances have nothing to agree on.
+- **It does not replace the database lock.** The lock is still what keeps balances correct. If the limit failed, payments would be slower, not wrong.
+- **It protects against one or two busy accounts, not many.** Three at once could still take every connection.
 
 **Deadlocks.** Locking in a fixed order prevents two opposing transfers from blocking each other. A test confirms that locking the sender first instead does deadlock. Deadlocks are not retried, because one would mean a bug in the locking order.
 
@@ -526,6 +535,7 @@ Rate limits sit in two layers:
 | Response lost after commit | Client does not know the result | Retry returns the saved response |
 | Ledger or mail server unavailable to notifications | Emails are delayed | Try again with a growing gap for 24 hours |
 | Postgres unavailable | Transfers stop | Return `503` with `Retry-After: 10`, client retries with the same key |
+| One account receives too many payments | Payments to it are slower, and some are refused | Return `503` with `Retry-After: 1`, client retries with the same key |
 | Breach check unavailable | Passwords are not checked against known breaches | Continue, because the length rule still applies |
 | Other bank times out | Outcome unknown | Stay `PENDING` and check |
 
@@ -645,14 +655,25 @@ Every payment that was sent succeeded, and the entries still summed to zero.
 
 `bootRun` is not suitable for load tests. It limits Java's optimising compiler so that the application starts faster, and the busy account then failed even at 230 per second.
 
-**One busy account slows everyone.** Payments to one account wait for each other, because each holds the account's lock until it commits. While they wait, each also holds a database connection, and there are only 10. With one account overloaded, 99% of payments between other accounts took under 2.6 s, against 9 ms without it.
+**One busy account used to slow everyone.** With one account sent 460 payments per second, 99% of payments between other accounts took under 2.6 s, against 9 ms without it. Payments waiting for the busy account were holding all 10 database connections.
 
-The statements in a payment take about 1 ms in total. At 250 payments per second, each holds the lock for about 4 ms, so most of that time is spent between the application and the database.
+[Limiting payments for each account](#internal-transfer) fixed that. The table above was measured before the limit. These runs were on a slower day for the same machine, so they are compared only with each other:
 
-**Not fixed yet.** The options, which can be combined:
+| One account sent 460 per second | No limit on waiting | 4 at once, waiting up to 250 ms |
+|---|---|---|
+| Payments to that account, 99% under | 2.7 s | 0.3 s |
+| Payments to that account completed | About 230 per second | 155 to 185 per second |
+| Payments to that account refused | None | About 60% |
 
-- **Limit how many payments may wait for one account**, and ask the rest to retry. This protects everyone else, but does not make the busy account faster.
-- **Hold the lock for less time**, by doing more of the work before taking it and by sending fewer statements.
+Meanwhile, 99% of payments between other accounts took under 35 ms.
+
+Fewer payments complete because refusing the rest also takes work. With the limit on but a wait long enough that nothing was refused, about 230 per second completed again.
+
+At 230 per second to one account, that day's machine could not quite keep up. Without the limit, 99% took under 3.3 s. With it, 99% took under 0.3 s and between 1% and 20% were refused.
+
+**Making the busy account faster** would need one of these:
+
+- **Hold the lock for less time**, by doing more of the work before taking it and by sending fewer statements. The statements in a payment take about 1 ms in total, but the lock is held for about 4 ms. Most of that is spent between the application and the database.
 - **Split a busy account's balance** over several rows. This raises the limit most, but complicates every balance check. It is only worth it for an account that is known to need it.
 
 A larger connection pool would not help. More payments would wait for the same lock.
