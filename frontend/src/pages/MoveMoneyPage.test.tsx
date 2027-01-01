@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { createHandlers, lostReplyAmount, mockAccounts, mockOtherAccountId, mockUser } from '../mocks/handlers';
 import { problem } from '../mocks/contract';
 import { routes } from '../routes';
+import { shownDetails } from '../test/details';
 import { renderAt } from '../test/render';
 import { server } from '../test/setup';
 
@@ -100,7 +101,7 @@ test('nothing is sent before the user confirms', async () => {
   const { user } = await fillIn('25.50');
 
   expect(await screen.findByRole('heading', { name: 'Check the details' })).toHaveFocus();
-  expect(screen.getByText('Move £25.50 from Current account to Holiday fund.')).toBeVisible();
+  expect(shownDetails()).toEqual({ Amount: '£25.50', From: 'Current account', To: 'Holiday fund' });
   await user.click(screen.getByRole('button', { name: 'Change' }));
   expect(await screen.findByLabelText('Amount')).toHaveValue('25.50');
   expect(sent).toHaveLength(0);
