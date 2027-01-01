@@ -479,6 +479,11 @@ paths:
                 currency:
                   type: string
                   enum: [GBP]
+                payeeName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Who the sender means to pay. Shown in the sender's history only
       responses:
         "201":
           description: Sent
@@ -689,7 +694,7 @@ components:
 
     Entry:
       type: object
-      required: [id, transferId, type, amount, createdAt]
+      required: [id, transferId, type, amount, payeeName, createdAt]
       properties:
         id:
           type: string
@@ -704,6 +709,12 @@ components:
           type: integer
           format: int64
           description: Minor units. Negative when money leaves the account
+        payeeName:
+          type:
+            - string
+            - "null"
+          description: |
+            The name the sender gave when paying. Null for money received, and when no name was given.
         createdAt:
           type: string
           format: date-time

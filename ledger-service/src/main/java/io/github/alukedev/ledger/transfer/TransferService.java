@@ -98,7 +98,8 @@ class TransferService {
             stepUp.requireRecentPassword(session);
         }
 
-        PostedTransfer posted = ledger.post(TransferType.PAYMENT, locked, request.amount(), request.currency());
+        PostedTransfer posted = ledger.post(
+                TransferType.PAYMENT, locked, request.amount(), request.currency(), request.strippedPayeeName());
         count("completed");
         log.atInfo()
                 .addKeyValue("transfer_id", posted.id())

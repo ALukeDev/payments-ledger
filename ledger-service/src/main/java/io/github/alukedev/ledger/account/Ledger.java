@@ -3,6 +3,7 @@ package io.github.alukedev.ledger.account;
 import io.github.alukedev.ledger.outbox.Outbox;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,11 +30,12 @@ public class Ledger {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public PostedTransfer post(TransferType type, LockedAccounts locked, long amount, String currency) {
+    public PostedTransfer post(
+            TransferType type, LockedAccounts locked, long amount, String currency, @Nullable String payeeName) {
         LockedAccount from = locked.from();
         LockedAccount to = locked.to();
         Instant now = Instant.now();
-        UUID transferId = transfers.record(type, from.id(), to.id(), amount, currency, now);
+        UUID transferId = transfers.record(type, from.id(), to.id(), amount, currency, payeeName, now);
         if (from.isCustomerAccount()) {
             accounts.addToBalance(from.id(), -amount);
         }

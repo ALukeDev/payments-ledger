@@ -67,7 +67,7 @@ class AccountService {
             if (!account.isOwnedBy(userId)) {
                 throw new AccountNotFoundException();
             }
-            PostedTransfer transfer = ledger.post(TransferType.TEST_DEPOSIT, locked, amount, account.currency());
+            PostedTransfer transfer = ledger.post(TransferType.TEST_DEPOSIT, locked, amount, account.currency(), null);
             log.atInfo().addKeyValue("account_id", accountId).addKeyValue("transfer_id", transfer.id())
                     .log("Test deposit");
             return get(accountId, userId);

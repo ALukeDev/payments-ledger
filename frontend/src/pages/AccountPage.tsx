@@ -135,7 +135,7 @@ function History({ entries, currency, hasOlder, loadingOlder, olderFailed, showO
           {entries.map((entry) => (
             <li key={entry.id} tabIndex={-1}>
               <span>
-                {t(`entryTypes.${labelFor(entry)}`)}
+                {t(`entryTypes.${labelFor(entry)}`, { name: entry.payeeName })}
                 <time className="hint" dateTime={entry.createdAt}>
                   {formatDateTime(entry.createdAt, i18n.language)}
                 </time>
@@ -168,7 +168,10 @@ function labelFor(entry: Entry) {
     return 'testDeposit';
   }
   if (entry.type === 'payment') {
-    return entry.amount < 0 ? 'paymentSent' : 'paymentReceived';
+    if (entry.amount > 0) {
+      return 'paymentReceived';
+    }
+    return entry.payeeName ? 'paymentTo' : 'paymentSent';
   }
   return 'other';
 }

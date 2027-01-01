@@ -67,13 +67,14 @@ export const mockEntries: Entry[] = [
   mockEntry(1, 'test_deposit', 120106),
 ];
 
-function mockEntry(order: number, type: Entry['type'], amount: number): Entry {
+function mockEntry(order: number, type: Entry['type'], amount: number, payeeName: string | null = null): Entry {
   const suffix = String(order).padStart(12, '0');
   return {
     id: `0190f7a2-6c1e-7b3c-9a4e-${suffix}`,
     transferId: `0190f7a2-6c1e-7b3c-9a4f-${suffix}`,
     type,
     amount,
+    payeeName,
     createdAt: new Date(Date.UTC(2026, 10, order, 9, 30)).toISOString(),
   };
 }
@@ -251,11 +252,15 @@ export function createHandlers({
       }
       const key = request.headers.get('Idempotency-Key');
       const body = await request.json();
-      const { fromAccountId, toAccountId, amount, currency } = body;
+      const { payeeName, ...details } = body;
+      const { fromAccountId, toAccountId, amount, currency } = details;
       if (!key || key.length > 255 || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000) {
         return new HttpResponse(null, { status: 400 });
       }
       if (!uuid.test(fromAccountId) || !uuid.test(toAccountId) || currency !== 'GBP') {
+        return new HttpResponse(null, { status: 400 });
+      }
+      if (payeeName !== undefined && (!payeeName.trim() || payeeName.length > 100)) {
         return new HttpResponse(null, { status: 400 });
       }
       if (fromAccountId === toAccountId) {
@@ -280,9 +285,9 @@ export function createHandlers({
       }
       paidOtherAccount ||= toOther;
       transfers += 1;
-      addEntry(from.id, -amount);
+      addEntry(from.id, -amount, payeeName?.trim());
       addEntry(toAccountId, amount);
-      const transfer = { id: crypto.randomUUID(), ...body, createdAt: new Date().toISOString() };
+      const transfer = { id: crypto.randomUUID(), ...details, createdAt: new Date().toISOString() };
       const reply = () => HttpResponse.json<Transfer>(transfer, { status: 201 });
       usedKeys.set(key, { request: JSON.stringify(body), reply });
       return amount === lostReplyAmount ? HttpResponse.error() : reply();
@@ -311,13 +316,13 @@ export function createHandlers({
     http.delete('/api/sessions', ({ request }) => endSession(request)),
   ];
 
-  function addEntry(accountId: string, amount: number) {
+  function addEntry(accountId: string, amount: number, payeeName?: string) {
     accounts = accounts.map((account) =>
       account.id === accountId
         ? { ...account, balance: account.balance + amount, availableBalance: account.availableBalance + amount }
         : account,
     );
-    const entry = { ...mockEntry(transfers, 'payment', amount), createdAt: new Date().toISOString() };
+    const entry = { ...mockEntry(transfers, 'payment', amount, payeeName), createdAt: new Date().toISOString() };
     history.set(accountId, [entry, ...(history.get(accountId) ?? [])]);
   }
 

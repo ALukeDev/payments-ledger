@@ -75,6 +75,45 @@ class PaymentTest {
     }
 
     @Test
+    void onlySenderSeesNameTheyGave() throws Exception {
+        assertThat(payNamed(newKey(), "\"  Gran \"")).hasStatus(201);
+
+        assertThat(alice.get("/accounts/" + aliceAccount + "/entries?limit=1")).bodyJson()
+                .extractingPath("$.entries[0].payeeName").isEqualTo("Gran");
+        MvcTestResult received = bob.get("/accounts/" + bobAccount + "/entries");
+        assertThat(received).bodyJson().extractingPath("$.entries[0].payeeName").isNull();
+        assertThat(received.getResponse().getContentAsString()).doesNotContain("Gran");
+        assertThat(paymentEvents()).singleElement()
+                .satisfies(event -> assertThat(event.payload()).doesNotContain("Gran"));
+    }
+
+    @Test
+    void nameIsOptional() {
+        assertThat(pay(alice, newKey(), aliceAccount, bobAccount, 1_000)).hasStatus(201);
+
+        assertThat(alice.get("/accounts/" + aliceAccount + "/entries?limit=1")).bodyJson()
+                .extractingPath("$.entries[0].payeeName").isNull();
+    }
+
+    @Test
+    void rejectsInvalidName() {
+        assertThat(payNamed(newKey(), "\" \"")).hasStatus(400);
+        assertThat(payNamed(newKey(), "\"" + "a".repeat(101) + "\"")).hasStatus(400);
+        assertThat(balance(alice, aliceAccount)).isEqualTo(10_000);
+    }
+
+    @Test
+    void keyCannotBeReusedWithDifferentName() {
+        String key = newKey();
+        assertThat(payNamed(key, "\"Grace\"")).hasStatus(201);
+
+        assertThat(payNamed(key, "\"Greta\"")).hasStatus(422)
+                .bodyJson().extractingPath("$.code").isEqualTo("idempotency_key_reused");
+        assertThat(payNamed(key, "\"Grace\"")).hasStatus(201);
+        assertThat(balance(alice, aliceAccount)).isEqualTo(9_000);
+    }
+
+    @Test
     void retryReturnsOriginalResponseWithoutPayingAgain() throws Exception {
         String key = newKey();
         MvcTestResult first = pay(alice, key, aliceAccount, bobAccount, 1_000);
@@ -369,6 +408,12 @@ class PaymentTest {
             throw new IllegalStateException(e);
         }
         return results;
+    }
+
+    private MvcTestResult payNamed(String key, String name) {
+        return alice.post("/transfers", """
+                {"fromAccountId": "%s", "toAccountId": "%s", "amount": 1000, "currency": "GBP", "payeeName": %s}
+                """.formatted(aliceAccount, bobAccount, name), "Idempotency-Key", key);
     }
 
     private static MvcTestResult pay(SignedInUser user, String key, String from, String to, long amount) {
