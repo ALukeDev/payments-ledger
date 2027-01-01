@@ -18,7 +18,6 @@ body {
 }
 
 .sheet {
-  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -369,20 +368,11 @@ footer {
 
   .sheet {
     min-height: calc(100vh - 2 * var(--space-5));
-    padding: var(--space-4) var(--paper-edge-depth) var(--space-5) calc(var(--vine-width) + 4.25rem);
+    padding: var(--space-4) var(--paper-edge-depth) var(--space-5);
     mask:
       url('./art/torn-left.svg') left / auto repeat-y,
       url('./art/torn-right.svg') right / auto repeat-y,
       linear-gradient(#000 0 0) center / calc(100% - 2 * var(--tear-depth)) 100% no-repeat;
-  }
-
-  .sheet::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 2.25rem;
-    width: var(--vine-width);
-    background: url('./art/vine.svg') 0 -3.75rem / 100% auto repeat-y;
-    pointer-events: none;
   }
 
   .account-summary {
