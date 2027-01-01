@@ -133,6 +133,17 @@ Dwarfs follow fixed routes and do not navigate freely.
 - Traffic is one-way, with separate tracks in and out of the tunnel.
 - Routes are spaced so that dwarfs never need to react to each other.
 
+### The look of the book
+
+The book is a medieval manuscript: ledger columns on aged parchment, brown-black ink, red headings and a painted vine in the margin.
+
+- **Medieval lettering** (Grenze Gotisch) is for headings only. Everything else, including every amount, name and warning, uses a plainer matching font (Grenze).
+- **The fonts are files on this site.** Both are under the SIL Open Font License, which allows this, and their licences sit beside them. No other site is told who visits.
+- **The painted first letter** of a page's title is styling on a whole word, so it works for any account name and a screen reader reads the word normally.
+- **The vine** repeats to fit a page of any length. It appears only where there is room beside the text, and is hidden from screen readers.
+- **Text stays off the dark edges of the paper,** where its contrast would be too low.
+- **An error** has a double border and a success has a thick edge, so colour is not the only difference.
+
 ### Logging in and out
 
 - Pages that need a login first ask the service who is logged in. A `401` sends the user to the login page. Any other failure offers to try again, and never shows the login page, because the user may still be logged in.
@@ -195,6 +206,8 @@ The page lists each account's name and balance, and is refreshed when it is open
 The page shows the name, balance and history of one account. It loads, fails and refreshes in the same way as the list of accounts.
 
 - **Direction** is shown by a plus or minus sign and by words, such as "Payment sent".
+- **Columns** for money out and money in appear on a wide screen, as in a ledger. A narrow screen shows a plain list. Both are the same list, placed differently, so a screen reader hears the same thing. The column headings are hidden from screen readers, because each entry already says its direction.
+- **Paying someone and moving money** start from here as well as from the list of accounts.
 - **Who was paid** is shown for payments to someone else, as "Payment to Grace Hopper". It is the name the user typed. Money received does not say who sent it.
 - **Older entries** are added below the ones on screen, and focus moves to the first of them. Otherwise a keyboard user would lose their place when the button disappears at the end of the history. If they cannot be loaded, the entries on screen stay.
 - **A kind of entry the page does not know** is listed as "Other" with its amount. A tab opened before a release may meet one.
@@ -236,10 +249,10 @@ The browser creates the idempotency key. **A key belongs to one intended payment
 **Who can be paid.** There are two pages with the same steps after the form. One moves money between the user's own accounts, chosen from a list. The other pays someone by name, sort code and account number.
 
 1. The page checks the form of the numbers, then asks the backend to find the account and check the name.
-2. The user sees the amount, the numbers and whether the name matches, then confirms.
+2. The user sees each detail on its own line and whether the name matches, then confirms.
 3. The payment is sent as above. The backend asks for the password if the user has not paid this account before.
 
-- **A name that does not match** is a clear warning, the button says "Send anyway", and "Change" is the more prominent choice. People use short and former names, so it does not stop the payment.
+- **A name that does not match** is a clear warning, the button says "Send anyway", and "Change" is the first and more prominent choice. People use short and former names, so it does not stop the payment.
 - **The name shown is always the one the user typed.** The backend never says what the real one is.
 - **The user's own accounts are refused here** before asking the backend, and the page points to moving money instead.
 - **No reply to the check** says that nothing has been sent, which is certain because the payment has not started.
@@ -407,16 +420,15 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 
 Step 1 fixes a gap that exists today: sign-up emails link to a page that has not been built. It also proves the contract, generated types, tests and CI on something small.
 
-Visual style is agreed before step 3. Until then, colours, spacing and fonts are kept as named values so that they can be changed in one place.
+Steps 1 to 3 were built with plain placeholder styling. The book was restyled afterwards, in one change, which was possible because colours, spacing and fonts are named values.
 
 ## 15. Open questions
 
 1. What is the product called?
-2. What is the visual style of the book and the vaults?
-3. How does a sender find a recipient, and how do they check it is the right person?
-4. What counts as a large payment?
-5. How does the vault show borrowed money, and where does the account page show `availableBalance`?
-6. Which balances add each kind of treasure?
-7. How long do the shortest and longest scenes last?
-8. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
-9. Where is the demo hosted, and how often is it wiped?
+2. What is the visual style of the vaults? They are 3D, so the book's flat style does not carry over directly.
+3. What counts as a large payment?
+4. How does the vault show borrowed money, and where does the account page show `availableBalance`?
+5. Which balances add each kind of treasure?
+6. How long do the shortest and longest scenes last?
+7. Which service provides the live updates, and how does an event reach the instance holding the user's connection?
+8. Where is the demo hosted, and how often is it wiped?
