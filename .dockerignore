@@ -1,0 +1,17 @@
+*
+!api
+!frontend
+!gradle
+!gradlew
+!settings.gradle
+!ledger-service
+!notifications-service
+**/build
+**/dist
+**/node_modules
+**/test-results
+**/playwright-report
+**/.env*
+frontend/e2e
+frontend/e2e-stack
+*-service/src/test

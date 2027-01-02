@@ -38,8 +38,9 @@ services:
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTAINERS://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,CONTAINERS://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTAINERS:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_NUM_PARTITIONS: 6
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -70,6 +71,61 @@ services:
       - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ledger.yaml:ro
       - ./grafana/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ledger.yaml:ro
       - ./grafana/dashboards:/etc/ledger/dashboards:ro
+
+  ledger-service:
+    profiles: [app]
+    build:
+      context: .
+      args:
+        SERVICE: ledger-service
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://ledger-postgres:5432/ledger
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:19092
+      SPRING_MAIL_HOST: mailpit
+      SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES: 172\.(1[6-9]|2\d|3[01])\..*|192\.168\..*
+      LEDGER_DEMO_ENABLED: ${DEMO:-false}
+      LEDGER_REGISTRATION_COMPLETIONPAGE: http://localhost:8000/register/complete
+      LEDGER_PASSWORDRESET_PAGE: http://localhost:8000/password-reset/complete
+      MANAGEMENT_OPENTELEMETRY_OTLP_ENDPOINT: http://grafana:4318
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://grafana:4318/v1/metrics
+    depends_on:
+      ledger-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  notifications-service:
+    profiles: [app]
+    build:
+      context: .
+      args:
+        SERVICE: notifications-service
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://notifications-postgres:5432/notifications
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:19092
+      SPRING_MAIL_HOST: mailpit
+      NOTIFICATIONS_LEDGER_URL: http://ledger-service:8080/api
+      MANAGEMENT_SERVER_PORT: 9080
+      MANAGEMENT_OPENTELEMETRY_OTLP_ENDPOINT: http://grafana:4318
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://grafana:4318/v1/metrics
+    depends_on:
+      notifications-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:8000:80"
+    depends_on:
+      ledger-service:
+        condition: service_healthy
 
 volumes:
   ledger-kafka-data:

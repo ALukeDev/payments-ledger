@@ -329,7 +329,7 @@ The check compares contracts only. It does not show that the service follows the
 
 | Threat | Control |
 |---|---|
-| Malicious script in the page | Content Security Policy, no raw HTML, few and pinned dependencies, no third-party scripts |
+| Malicious script in the page | Content Security Policy, set by the web server and checked in the container test, no raw HTML, few and pinned dependencies, no third-party scripts |
 | A script that gets in and sends money | Step-up authentication, transfer limits and payment alerts |
 | Another site sending requests as the user | `SameSite=Strict` cookie and CSRF token, both already in the ledger service |
 | Someone using an unlocked device | Inactivity limit and step-up authentication |

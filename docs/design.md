@@ -539,6 +539,20 @@ Rate limits sit in two layers:
 - **In the service**, limits that need knowledge only the service has: the normalised email address, trusted devices, and clearing the count after a successful login. A botnet guessing one password from thousands of addresses passes every per-IP address limit, so only the account limit stops it.
 - The service's own per-IP address limits stay as a safety net if the edge is misconfigured or bypassed, set looser than the edge's.
 
+### Containers
+
+`docker compose --profile app up -d --build --wait` builds and starts everything, and needs only Docker. Without the profile, Compose starts just the databases, Kafka, Mailpit and Grafana, for running the services from source.
+
+- **One address.** A Caddy container serves the site and forwards `/api` to the ledger. It is the only part of the app with a published port, so it is the load balancer described above. The services and their health and metrics ports can be reached only from the other containers.
+- **`/api/internal` is refused** by Caddy with an empty `404`. Other spellings, such as an encoded letter, a doubled slash or `..`, are refused too, either by Caddy or by Spring's own checks. The notifications service calls the ledger directly.
+- **Client addresses.** Caddy replaces any `X-Forwarded-For` sent by the client, and the ledger trusts that header only from Docker's private address ranges. On one computer every visitor still appears as Docker's own gateway, so they share the IP address limits.
+- **The images** hold the packaged service and a Java runtime, without the build tools. Nothing runs as root. Libraries are a separate layer from the service, so a code change replaces a small layer.
+- **Settings** come from environment variables, so the same image runs anywhere. The Compose file uses the `local` profile's throwaway passwords. Hosting must supply its own.
+- **Health checks** use the readiness endpoint. Caddy starts once the ledger is ready.
+- **Tested in CI.** Two people sign up through real emails and one pays the other, in a browser, against the images.
+
+Serving the site from the ledger itself was rejected. It would save a container, but every change to a page would mean releasing the ledger, and the ledger would need to handle certificates once hosted.
+
 ### Main threats
 
 | Threat | Control |
@@ -645,6 +659,7 @@ Liveness and readiness report on the instance itself and leave out shared depend
 | Monitoring | OpenTelemetry, with Grafana locally | Datadog | Open standard that works with many vendors |
 | Login | Built on Spring Security | Keycloak | Direct control over the login flows |
 | Local email | Mailpit | A real mail provider | Catches every email, so nothing is sent by accident |
+| Web server | Caddy | nginx | Gets and renews HTTPS certificates itself, with a short configuration |
 | Local running | Docker Compose | Kubernetes | Simple, and enough for two services |
 | Integration tests | Testcontainers | In-memory database | Tests real Postgres and Kafka behaviour |
 
