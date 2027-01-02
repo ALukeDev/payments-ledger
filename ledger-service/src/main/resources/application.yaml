@@ -34,6 +34,11 @@ ledger:
     attempts-per-ip-address: 100
     device-lifetime: 90d
     device-idle-timeout: 30d
+  demo:
+    enabled: false
+    max-users: 5000
+    users-per-ip-address: 10
+    request-window: 1h
   idempotency:
     key-lifetime: 24h
   payments:

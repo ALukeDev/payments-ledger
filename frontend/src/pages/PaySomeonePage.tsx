@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
+import { useDemo } from '../demo';
 import { formatMoney } from '../money';
 import { formatSortCode, parseAccountNumber, parseSortCode } from '../payments/accountNumbers';
 import { AccountsNeeded } from '../payments/AccountsNeeded';
@@ -41,6 +42,7 @@ type ToConfirm = { details: PaymentDetails; sortCode: string; accountNumber: str
 function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const payee = useDemo()?.payee;
   const vault = useVaultParam();
   const [fromId, setFromId] = useState(() => accounts.find(({ id }) => id === vault)?.id ?? '');
   const [name, setName] = useState('');
@@ -159,6 +161,22 @@ function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
     <>
       <h1>{t('paySomeone.title')}</h1>
       {notice}
+      {payee && (
+        <div className="message">
+          <p>{t('demo.payee', { name: payee.name })}</p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setName(payee.name);
+              setSortCode(formatSortCode(payee.sortCode));
+              setAccountNumber(payee.accountNumber);
+            }}
+          >
+            {t('demo.usePayee', { name: payee.name })}
+          </button>
+        </div>
+      )}
       <form onSubmit={(event) => void check(event)}>
         <AccountSelect id="from" label={t('payment.from')} accounts={accounts} value={fromId} onChange={setFromId} />
         <TextField

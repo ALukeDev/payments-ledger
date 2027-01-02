@@ -30,6 +30,8 @@ curl -i localhost:8080/api/registrations -H 'Content-Type: application/json' -d 
 
 Health checks are on separate ports, at http://localhost:9080/actuator/health for the ledger and http://localhost:9081/actuator/health for notifications.
 
+To run the ledger as the public demo, with "Try the demo" in place of sign-up, add `--args='--ledger.demo.enabled=true'` to its `bootRun` command.
+
 Emails are caught by Mailpit at http://localhost:8025. Nothing is sent to real addresses.
 
 Logs, metrics and traces are in Grafana at http://localhost:3000, under the "Ledger overview" dashboard.

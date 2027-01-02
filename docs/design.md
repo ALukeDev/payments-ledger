@@ -129,7 +129,7 @@ Amounts are whole numbers of minor units (pence). Identifiers are UUIDs. Each ta
 | Table | Key columns | Notes |
 |---|---|---|
 | `registration_links` | email, token_hash, created_at, expires_at | One current link per email address. Only a hash of the token is stored |
-| `users` | id, email, name, password_hash, created_at | Email is unique. Phone and home address are not collected |
+| `users` | id, email, name, password_hash, demo, created_at | Email is unique. A demo user has no password, and nobody else can be without one. Phone and home address are not collected |
 | `accounts` | id, user_id, type, name, sort_code, account_number, currency, balance, created_at | A user can have several accounts, told apart by name. Unique on sort_code and account_number. Only `id`, `type`, `currency` and `created_at` are set for system accounts |
 | `transfers` | id, type, from_account_id, to_account_id, amount, currency, payee_name, created_at | Amount must be positive. `payee_name` is what the sender typed, for payments only. `status` and `reverses_transfer_id` are added with external transfers |
 | `entries` | id, transfer_id, account_id, amount, created_at | Signed amount. Rows cannot be changed or deleted |
@@ -148,7 +148,7 @@ The notifications service has its own database with one table:
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts, trace_parent | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on |
+| `notifications` | id, event_id, account_id, transfer_id, amount, currency, completed_at, created_at, sent_at, next_attempt_at, attempts, trace_parent | One per payment, for the receiving account. Unique on event_id. `next_attempt_at` is empty once the email is sent or given up on, or the owner has no address |
 
 ### Balances
 
@@ -290,6 +290,8 @@ A timeout is never treated as a failure, because the other bank may have paid.
 |---|---|
 | `POST /registrations` | Request a sign-up link, always `202` for a valid email address |
 | `POST /registrations/complete` | Use the link to choose a name and password and create the user |
+| `POST /demo-users` | Create a demo user and log them in. The endpoint only exists on the demo site |
+| `GET /site` | Say whether this is the demo site |
 | `POST /sessions` | Log in |
 | `DELETE /sessions/current` | Log out |
 | `POST /sessions/current/reauthentication` | Enter the password again before a risky action |
@@ -487,6 +489,21 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 - **No automatic login.** Signing in straight from the link would let anyone who can read the user's email skip two-factor login once it exists. Sending the user through the login page also keeps every sign-in on one path.
 - **The token is in the request body**, not the URL path, so it does not appear in access logs.
 
+### Public demo
+
+On the demo site, `POST /demo-users` creates a user with two accounts and some history, and logs them in. It is off unless `ledger.demo.enabled` is set. The demo has its own deployment and database.
+
+- **Registration is absent** while the demo is on, so the site cannot be used to send email. `GET /site` tells the login page which of the two to offer, and gives the made-up person's account details.
+- **A demo user has no password.** The `demo` column marks them, and a database constraint allows a missing password only there. Their email address ends in `.invalid`, which can never receive email. Logging in, password reset and payment emails all skip them.
+- **Paying someone new** does not ask a demo user for a password, because there is none to enter. Everyone else is still asked. The column is read from the database when the check would otherwise refuse, so nothing in a request can claim to be a demo user.
+- **Limits.** Each IP address can start 10 demos an hour, and there can be 5,000 demo users in total. Starts take turns on a lock while counting, so simultaneous ones cannot pass the total. Taking turns is acceptable because a start is a few short statements.
+- **Everything is created in one transaction,** through the same posting code as real payments. A failure leaves no half-made user, and the sample history reconciles like any other.
+- **One made-up person is shared** by every visitor. Visitors cannot see that person's account, so they cannot see each other's payments to it.
+- **Only JSON is accepted.** Another site can make a browser send a plain form without asking, but not JSON. Otherwise it could swap a visitor's session for a new one.
+- **Clean-up** is a scheduled wipe of the whole database, set up with the hosting. Entries cannot be deleted one at a time, and the demo must not weaken that rule.
+
+Creating real users with a shared, published password was rejected. Visitors would see and spend each other's money, and anyone could lock the others out.
+
 ### Access control
 
 - The caller's identity comes from the session, never from the request body.
@@ -496,7 +513,7 @@ A successful login sets a second cookie, `__Host-device`, holding a random token
 
 ### Calls from other services
 
-`GET /internal/accounts/{id}/contact` gives the notifications service the email address of an account's owner. It is the only endpoint for other services.
+`GET /internal/accounts/{id}/contact` gives the notifications service the email address of an account's owner. It is the only endpoint for other services. It answers `204` for a demo user, who has no address, so the email is skipped without raising an alert.
 
 - **A shared token.** The caller sends a random secret as a bearer token. The ledger's settings hold only its SHA-256 hash, so reading them does not reveal it. With no hash configured, every request is refused.
 - **Rotation.** Settings can list several hashes, so a new token can be added before the old one is removed.
@@ -537,6 +554,7 @@ Rate limits sit in two layers:
 | Locking someone out on purpose | Trusted devices skip the account limit |
 | Forged client address to dodge IP address limits | `X-Forwarded-For` is only read from trusted proxies |
 | Service token stolen | Gives read access to email addresses by account ID, and nothing else. Replace it by adding a new hash and removing the old one |
+| Filling the demo database | Limits per IP address and in total, and a scheduled wipe |
 | SQL injection | Parameterised queries only |
 | Personal data in logs | Only fields ending in `_id` are exported with log messages |
 
@@ -576,6 +594,7 @@ Telemetry includes the service version, so a change can be matched to a release.
 | Registration outcomes | Shows people unable to sign up |
 | Notification emails sent, failed and given up on | Shows recipients not being told about payments |
 | Emails sent and failed, by type | Shows sign-up and reset links not reaching people |
+| Demos started and refused, by reason | Shows a full demo, or one address starting too many |
 | Logins by outcome | A rise in failures suggests guessing. A fall in successes suggests a fault |
 | Password resets by outcome | A spike suggests an attack on accounts or a login fault pushing people to reset |
 | Age of oldest unpublished outbox event | Shows a stuck relay or Kafka outage |

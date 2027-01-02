@@ -121,7 +121,7 @@ class LoginService {
                 device.filter(token -> devices.isTrustedFor(token, email, Instant.now()));
         recordAttempt(email, trustedDevice, client);
 
-        if (!matches(password, users.findPassword(email).orElseThrow().hash())) {
+        if (!matches(password, users.findPassword(email).map(StoredPassword::hash).orElse(unmatchableHash))) {
             events.record(userId, SecurityEventType.REAUTHENTICATION_FAILED, client, Instant.now());
             log.atInfo().addKeyValue("user_id", userId).log("Reauthentication failed: wrong password");
             throw new PasswordIncorrectException();

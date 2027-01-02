@@ -24,6 +24,7 @@ class SecurityConfiguration {
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/registrations"),
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/registrations/complete"),
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/sessions"),
+        PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/demo-users"),
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/password-resets"),
         PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/password-resets/complete")
     };
@@ -42,6 +43,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC_POSTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/site").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new SessionAuthenticationFilter(sessions), UsernamePasswordAuthenticationFilter.class)

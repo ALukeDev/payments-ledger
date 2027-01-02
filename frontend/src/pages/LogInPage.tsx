@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
+import { useDemo } from '../demo';
 import { tellOtherTabs } from '../sessionChanges';
+import { TryDemo } from './TryDemo';
 
 export type LogInState = { loggedOut?: 'here' | 'everywhere' } | null;
 
 export function LogInPage() {
   const { t } = useTranslation();
+  const demo = useDemo();
   const navigate = useNavigate();
   const loggedOut = (useLocation().state as LogInState)?.loggedOut;
   const [email, setEmail] = useState('');
@@ -39,14 +42,26 @@ export function LogInPage() {
     }
   }
 
+  const loggedOutNotice = loggedOut && !error && (
+    <p className="message" data-tone="success">
+      {loggedOut === 'everywhere' ? t('logIn.loggedOutEverywhere') : t('logIn.loggedOut')}
+    </p>
+  );
+
+  if (demo) {
+    return (
+      <>
+        <h1>{t('demo.title')}</h1>
+        {loggedOutNotice}
+        <TryDemo />
+      </>
+    );
+  }
+
   return (
     <>
       <h1>{t('logIn.title')}</h1>
-      {loggedOut && !error && (
-        <p className="message" data-tone="success">
-          {loggedOut === 'everywhere' ? t('logIn.loggedOutEverywhere') : t('logIn.loggedOut')}
-        </p>
-      )}
+      {loggedOutNotice}
       <form onSubmit={submit}>
         <div>
           <label htmlFor="email">{t('logIn.email')}</label>

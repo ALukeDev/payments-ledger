@@ -144,6 +144,18 @@ class EmailSenderTest {
     }
 
     @Test
+    void demoUserWithoutAddressIsSkippedWithoutAlarm(CapturedOutput output) {
+        ledger.setEmail(account, "");
+        UUID id = add(account);
+
+        sender.run();
+
+        assertThat(find(id).sentAt()).isNull();
+        assertThat(find(id).nextAttemptAt()).isNull();
+        assertThat(output).doesNotContain("Email will not be sent", id.toString());
+    }
+
+    @Test
     void givesUpWhenAccountHasNoOwner() {
         UUID id = add(UUID.randomUUID());
 

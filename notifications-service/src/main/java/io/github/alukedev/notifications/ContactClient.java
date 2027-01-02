@@ -5,7 +5,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 @Component
@@ -26,15 +25,11 @@ class ContactClient {
     }
 
     Optional<String> emailOf(UUID accountId) {
-        try {
-            Contact contact = ledger.get()
-                    .uri("/internal/accounts/{id}/contact", accountId)
-                    .retrieve()
-                    .body(Contact.class);
-            return Optional.of(contact.email());
-        } catch (HttpClientErrorException.NotFound e) {
-            return Optional.empty();
-        }
+        Contact contact = ledger.get()
+                .uri("/internal/accounts/{id}/contact", accountId)
+                .retrieve()
+                .body(Contact.class);
+        return Optional.ofNullable(contact).map(Contact::email);
     }
 
     private record Contact(String email) {

@@ -83,7 +83,8 @@
   "errors": {
     "password_breached": "This password has appeared in a data breach. Choose a different one.",
     "too_many_attempts": "Too many attempts. Wait a few minutes and try again.",
-    "unexpected": "Something went wrong. Try again."
+    "unexpected": "Something went wrong. Try again.",
+    "demo_full": "The demo is full for now. It is cleared regularly, so please try again later."
   },
   "signedIn": {
     "greeting": "Logged in as {{name}}",
@@ -254,5 +255,15 @@
     "send": "Send money",
     "sendAnyway": "Send anyway",
     "needAccount": "You need an account before you can pay someone."
+  },
+  "demo": {
+    "title": "Try the demo",
+    "intro": "We'll set up two accounts with some money and history, and a made-up person to pay. You don't need an email address or password.",
+    "lasts": "Your demo ends when you log out, or after 15 minutes without activity. You can't return to it, but you can start another.",
+    "start": "Try the demo",
+    "starting": "Setting up your accounts…",
+    "noReply": "We couldn't reach the bank. Check your connection and try again.",
+    "payee": "{{name}} is a made-up person you can pay in this demo.",
+    "usePayee": "Use {{name}}'s details"
   }
 }

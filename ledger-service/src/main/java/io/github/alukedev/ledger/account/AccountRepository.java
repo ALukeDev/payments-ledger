@@ -15,8 +15,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 class AccountRepository {
 
-    private static final String GBP = "GBP";
-    private static final String SORT_CODE = "999999";
+    static final String GBP = "GBP";
+    static final String SORT_CODE = "999999";
     private static final String ACCOUNT_COLUMNS =
             "id, type, name, sort_code, account_number, currency, balance";
 
