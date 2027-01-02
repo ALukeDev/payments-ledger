@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 
 @Component
 class EmailSender {
@@ -66,12 +67,15 @@ class EmailSender {
         try {
             Optional<String> email = contacts.emailOf(notification.accountId());
             if (email.isEmpty()) {
-                giveUp(notification, "the account has no owner");
+                queue.giveUp(notification.id());
+                count("no_address");
                 return;
             }
             mail.send(PaymentReceivedEmail.to(email.get(), settings.from(), notification));
             queue.markSent(notification.id(), Instant.now());
             count("sent");
+        } catch (HttpClientErrorException.NotFound e) {
+            giveUp(notification, "the account has no owner");
         } catch (RuntimeException e) {
             count("failed");
             if (notification.createdAt().plus(settings.giveUpAfter()).isBefore(Instant.now())) {
