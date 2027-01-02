@@ -18,7 +18,15 @@ Java 25, Spring Boot 4, PostgreSQL, Flyway, Kafka, Gradle, Docker Compose and Te
 
 ## Running it
 
-You need Java 25 and Docker. The Gradle wrapper downloads the right version of Gradle.
+To run everything, you need only Docker:
+
+```sh
+docker compose --profile app up -d --build --wait
+```
+
+The bank is then at http://localhost:8000, and its emails are at http://localhost:8025. Put `DEMO=true` in front of the command to run it as the public demo, with "Try the demo" in place of sign-up. `docker compose --profile app down` stops it and keeps the data.
+
+To work on the code, you need Java 25 and Docker. The Gradle wrapper downloads the right version of Gradle.
 
 ```sh
 ./gradlew build                     # compile and run the tests
@@ -45,6 +53,7 @@ npm run dev        # http://localhost:5173, forwarding /api to the service on po
 npm run dev:mock   # the same pages answered by mocks, with no backend
 npm test           # unit tests
 npm run e2e        # browser tests in Chromium, Firefox and WebKit
+npm run e2e:stack  # one real journey, against the containers on port 8000
 ```
 
 Set `LEDGER_PORT` to point the front end at a service on another port.
