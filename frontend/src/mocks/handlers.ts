@@ -81,12 +81,13 @@ function mockEntry(order: number, type: Entry['type'], amount: number, payeeName
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-type MockOptions = { loggedIn?: boolean; accounts?: Account[]; passwordAge?: number };
+type MockOptions = { loggedIn?: boolean; accounts?: Account[]; passwordAge?: number; demo?: boolean };
 
 export function createHandlers({
   loggedIn = false,
   accounts: initialAccounts = mockAccounts,
   passwordAge = 0,
+  demo = false,
 }: MockOptions = {}) {
   const usedRegistrationTokens = new Set<string>([mockTokens.used]);
   const usedResetTokens = new Set<string>([mockTokens.used]);
@@ -101,6 +102,16 @@ export function createHandlers({
   let currentPassword: string = mockUser.password;
 
   return [
+    http.get('/api/site', () => HttpResponse.json<GetResponse<'/site'>>({ demo: demo ? { payee: mockPayee } : null })),
+
+    http.post('/api/demo-users', () => {
+      if (!demo) {
+        return new HttpResponse(null, { status: 404 });
+      }
+      session = true;
+      return new HttpResponse(null, { status: 204, headers: { 'Set-Cookie': csrfCookie } });
+    }),
+
     http.post<never, PostBody<'/registrations'>>('/api/registrations', () => new HttpResponse(null, { status: 202 })),
 
     http.post<never, PostBody<'/registrations/complete'>>('/api/registrations/complete', async ({ request }) => {
@@ -163,7 +174,7 @@ export function createHandlers({
       if (!session) {
         return new HttpResponse(null, { status: 401 });
       }
-      const { password: _, ...user } = mockUser;
+      const { password: _, ...user } = demo ? { ...mockUser, name: 'Demo visitor' } : mockUser;
       return HttpResponse.json<GetResponse<'/users/me'>>(user, { headers: { 'Set-Cookie': csrfCookie } });
     }),
 
@@ -303,7 +314,7 @@ export function createHandlers({
         usedKeys.set(key, { request: JSON.stringify(body), reply });
         return reply();
       }
-      if (toOther && !paidOtherAccount && Date.now() - passwordEnteredAt >= passwordLifetime) {
+      if (!demo && toOther && !paidOtherAccount && Date.now() - passwordEnteredAt >= passwordLifetime) {
         return problem(403, 'reauthentication_required');
       }
       paidOtherAccount ||= toOther;
