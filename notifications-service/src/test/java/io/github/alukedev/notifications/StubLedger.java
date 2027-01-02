@@ -50,6 +50,8 @@ class StubLedger implements AutoCloseable {
                 exchange.sendResponseHeaders(401, -1);
             } else if (email == null) {
                 exchange.sendResponseHeaders(404, -1);
+            } else if (email.isEmpty()) {
+                exchange.sendResponseHeaders(204, -1);
             } else {
                 byte[] body = "{\"email\": \"%s\"}".formatted(email).getBytes(UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
