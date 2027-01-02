@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { formatMoney } from '../money';
 import { AccountsNeeded } from '../payments/AccountsNeeded';
 import { parsePounds } from '../payments/amount';
+import { BackLink, useVaultParam } from '../payments/BackLink';
 import { ConfirmPayment } from '../payments/ConfirmPayment';
 import { DetailList } from '../payments/DetailList';
 import { AccountSelect, TextField } from '../payments/fields';
@@ -32,7 +32,8 @@ type FormProps = {
 
 function MoveMoneyForm({ accounts, notice, onSend }: FormProps) {
   const { t, i18n } = useTranslation();
-  const [fromId, setFromId] = useState('');
+  const vault = useVaultParam();
+  const [fromId, setFromId] = useState(() => accounts.find(({ id }) => id === vault)?.id ?? '');
   const [toId, setToId] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
@@ -56,6 +57,7 @@ function MoveMoneyForm({ accounts, notice, onSend }: FormProps) {
         fromName: from.name,
         toName: to.name,
         page: '/move-money',
+        fromVault: vault !== null,
       });
     }
   }
@@ -126,7 +128,7 @@ function MoveMoneyForm({ accounts, notice, onSend }: FormProps) {
         <button type="submit">{t('payment.continue')}</button>
       </form>
       <p>
-        <Link to="/">{t('payment.backToAccounts')}</Link>
+        <BackLink vault={vault} />
       </p>
     </>
   );

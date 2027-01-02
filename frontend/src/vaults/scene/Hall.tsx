@@ -21,11 +21,12 @@ type Props = {
   pointed: number | null;
   entering: number | null;
   active: boolean;
+  shadows: boolean;
   onPoint: (door: number | null) => void;
   onChoose: (door: number) => void;
 };
 
-export function Hall({ accounts, pointed, entering, active, onPoint, onChoose }: Props) {
+export function Hall({ accounts, pointed, entering, active, shadows, onPoint, onChoose }: Props) {
   const doors = accounts + 1;
   const undug = doorX(accounts, doors);
   const half = Math.max(7.3, (doors * doorGap) / 2 + 1.9);
@@ -91,7 +92,7 @@ export function Hall({ accounts, pointed, entering, active, onPoint, onChoose }:
           <boxGeometry args={[2.3, 2.6, 0.4]} />
         </mesh>
       ))}
-      <KeyLight from={[-2.5, 8, 7.5]} to={[0, 1, -3]} intensity={130} angle={Math.min(1.1, 0.72 + Math.max(0, half - 7.3) * 0.05)} />
+      <KeyLight shadows={shadows} from={[-2.5, 8, 7.5]} to={[0, 1, -3]} intensity={130} angle={Math.min(1.1, 0.72 + Math.max(0, half - 7.3) * 0.05)} />
     </group>
   );
 }

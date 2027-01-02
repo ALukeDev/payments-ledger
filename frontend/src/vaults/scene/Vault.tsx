@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CylinderGeometry } from 'three';
 import { treasureFor } from '../treasure';
+import { Dwarf } from './Dwarf';
 import { materials } from './materials';
 import { Beam, Crystals, KeyLight, Solid, Stones, Torch, TorchLight } from './parts';
 import { Pile } from './Pile';
@@ -11,7 +12,17 @@ const back = -4.2;
 const top = 8;
 const tunnelShape = new CylinderGeometry(1.5, 1.5, 4.6, 9, 3, true).rotateX(Math.PI / 2);
 
-export function Vault({ balance, active }: { balance: number; active: boolean }) {
+type Props = {
+  balance: number;
+  carried: number | null;
+  active: boolean;
+  shadows: boolean;
+  onGone: () => void;
+};
+
+export function Vault({ balance, carried, active, shadows, onGone }: Props) {
+  const [lifted, setLifted] = useState(false);
+  const inPile = carried === null || lifted ? balance : balance + carried;
   const { stones, floor, mortar } = useMemo(() => {
     const random = createRandom(42);
     return {
@@ -24,7 +35,7 @@ export function Vault({ balance, active }: { balance: number; active: boolean })
       mortar: mortarWall(7, top + 0.5, [tunnel]),
     };
   }, []);
-  const treasure = useMemo(() => treasureFor(balance), [balance]);
+  const treasure = useMemo(() => treasureFor(inPile), [inPile]);
 
   return (
     <group visible={active}>
@@ -63,8 +74,9 @@ export function Vault({ balance, active }: { balance: number; active: boolean })
       <Crystals position={[-4.4, 0, -2.5]} lean={-0.25} size={1.15} />
       <Crystals position={[4.55, 0, -0.9]} lean={0.3} size={0.8} />
       <pointLight color="#ff8a3c" intensity={9} distance={6} decay={1.6} position={[tunnel.x - 0.5, 1.6, back - 2.2]} />
-      <KeyLight from={[-3.2, 7.6, 6.2]} to={[0.2, 0.4, -0.8]} intensity={105} angle={0.62} />
+      <KeyLight shadows={shadows} from={[-3.2, 7.6, 6.2]} to={[0.2, 0.4, -0.8]} intensity={105} angle={0.62} />
       <Pile treasure={treasure} />
+      {active && carried !== null && <Dwarf amount={carried} onLift={() => setLifted(true)} onGone={onGone} />}
     </group>
   );
 }
