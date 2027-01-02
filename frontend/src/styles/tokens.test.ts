@@ -59,6 +59,7 @@ test.each([
   ['accent', 'vault-panel'],
   ['text', 'surface'],
   ['error', 'surface'],
+  ['success', 'surface'],
   ['accent-text', 'accent'],
 ])('in the vaults, %s can be read on %s', (name, background) => {
   expect(contrast(colour(name, vaults), colour(background, vaults))).toBeGreaterThanOrEqual(4.5);
