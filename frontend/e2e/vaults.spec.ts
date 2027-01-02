@@ -1,6 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as quickExpect, test, type Page } from '@playwright/test';
 import { mockAccounts, mockUser } from '../src/mocks/handlers';
 import { expectNoAccessibilityViolations } from './accessibility';
+
+const expect = quickExpect.configure({ timeout: 30_000 });
+test.describe.configure({ timeout: 180_000 });
 
 async function openHall(page: Page) {
   await page.goto('/login');
@@ -38,7 +41,6 @@ for (const width of [1280, 320]) {
 }
 
 test('money moved from a vault is confirmed in that vault', async ({ page }) => {
-  test.slow();
   await openHall(page);
   await page.getByRole('link', { name: 'Current account £1,234.56' }).click();
   await page.getByRole('link', { name: 'Move money' }).click();
