@@ -310,7 +310,6 @@ The check compares contracts only. It does not show that the service follows the
 |---|---|
 | A way to mark background requests so that they do not extend the session | Keeps the 15-minute limit working |
 | `/api` prefix | One origin for the site and API |
-| Create a demo user | Public demo |
 | Stream of account changes | Live updates, in milestone 4 |
 
 ## 6. Security
@@ -381,6 +380,9 @@ An event says only that an account changed. The front end then fetches the curre
 
 "Try the demo" creates a temporary, private user with sample accounts and history.
 
+- The login page asks `GET /site` whether this is the demo. If it is, the page offers only the demo, because nobody there has a password. If the question fails, the page offers login as usual.
+- "Pay someone" offers to fill in the made-up person's details, which a visitor could not otherwise know.
+- The page says that a demo ends at logout or after 15 minutes without activity, because there is no way back in.
 - The demo has its own deployment and database, which is wiped on a schedule. Entries are never deleted individually.
 - Demo users are limited by IP address and in total.
 - Email sign-up is turned off, so the site cannot be used to send spam.
@@ -436,7 +438,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 | 3. The book | Accounts, history, safe payments and step-up prompt | Built |
 | 4. The vaults | Hall and pile (built), then dwarfs | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
-| 6. Demo | Hosted, limited and monitored | Demo users needed |
+| 6. Demo | Demo users (built), then hosted and monitored | Built |
 
 Step 1 fixes a gap that exists today: sign-up emails link to a page that has not been built. It also proves the contract, generated types, tests and CI on something small.
 
