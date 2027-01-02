@@ -18,5 +18,5 @@ WORKDIR /app
 COPY --from=build /app/lib lib
 COPY --from=build /app/service.jar ./
 HEALTHCHECK --interval=5s --timeout=3s --start-period=60s --retries=6 \
-    CMD wget -q -O /dev/null http://localhost:9080/actuator/health/readiness
+    CMD wget -q -O /dev/null http://127.0.0.1:9080/actuator/health/readiness
 ENTRYPOINT ["java", "-jar", "service.jar"]

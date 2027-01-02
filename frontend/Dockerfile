@@ -13,4 +13,4 @@ USER site
 COPY frontend/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /source/frontend/dist /srv
 HEALTHCHECK --interval=5s --timeout=3s --retries=6 \
-    CMD wget -q -O /dev/null http://localhost:2019/config/
+    CMD wget -q -O /dev/null http://127.0.0.1:2019/config/
