@@ -8,6 +8,7 @@
   --colour-border: #8f7cc4;
   --colour-gilt: #ffc73a;
   --colour-error: #ff9a8a;
+  --colour-success: #8fe0a0;
   --colour-focus: #ffffff;
   --colour-vault-dark: #150e26;
   --colour-vault-panel: #241839;
@@ -102,6 +103,10 @@
     0 0 3px var(--colour-vault-dark);
 }
 
+.vault-words .secondary {
+  background: var(--colour-vault-panel);
+}
+
 .vault-words a,
 .vault-words button,
 .vault-words .message {
@@ -123,6 +128,10 @@
 .vault-panel {
   padding: var(--space-3) var(--space-4) var(--space-2);
   border-top: 3px solid var(--colour-gilt);
+}
+
+.vault-panel nav + nav {
+  margin-top: var(--space-3);
 }
 
 .vault-panel p {

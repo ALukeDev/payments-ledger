@@ -6,6 +6,7 @@ export type PaymentDetails = {
   fromName: string;
   toName: string;
   page: '/move-money' | '/pay-someone';
+  fromVault: boolean;
 };
 
 export type PendingPayment = PaymentDetails & {
@@ -38,7 +39,7 @@ export function findPayment(userId: string): PendingPayment | null {
   if (saved === null) {
     return null;
   }
-  const payment = { page: '/move-money', ...JSON.parse(saved) } as PendingPayment;
+  const payment = { page: '/move-money', fromVault: false, ...JSON.parse(saved) } as PendingPayment;
   if (payment.userId !== userId) {
     sessionStorage.removeItem(storageKey);
     return null;

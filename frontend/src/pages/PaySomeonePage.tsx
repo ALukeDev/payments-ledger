@@ -1,12 +1,13 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { post } from '../api/client';
 import { problemMessage } from '../api/problems';
 import { formatMoney } from '../money';
 import { formatSortCode, parseAccountNumber, parseSortCode } from '../payments/accountNumbers';
 import { AccountsNeeded } from '../payments/AccountsNeeded';
 import { parsePounds } from '../payments/amount';
+import { BackLink, useVaultParam } from '../payments/BackLink';
 import { ConfirmPayment } from '../payments/ConfirmPayment';
 import { DetailList } from '../payments/DetailList';
 import { AccountSelect, TextField } from '../payments/fields';
@@ -40,7 +41,8 @@ type ToConfirm = { details: PaymentDetails; sortCode: string; accountNumber: str
 function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const [fromId, setFromId] = useState('');
+  const vault = useVaultParam();
+  const [fromId, setFromId] = useState(() => accounts.find(({ id }) => id === vault)?.id ?? '');
   const [name, setName] = useState('');
   const [sortCode, setSortCode] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -110,6 +112,7 @@ function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
           fromName: from.name,
           toName: payee.name,
           page: '/pay-someone',
+          fromVault: vault !== null,
         },
         ...numbers,
         nameMatches: result.body.nameCheck === 'match',
@@ -213,7 +216,7 @@ function PaySomeoneForm({ accounts, notice, onSend }: FormProps) {
         </button>
       </form>
       <p>
-        <Link to="/">{t('payment.backToAccounts')}</Link>
+        <BackLink vault={vault} />
       </p>
     </>
   );

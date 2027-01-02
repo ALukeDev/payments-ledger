@@ -1,7 +1,8 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACESFilmicToneMapping, PCFShadowMap, type PerspectiveCamera } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createQualityJudge, type Quality } from '../quality';
 import { prefersReducedMotion } from '../support';
 import { doorGap, doorX, Hall } from './Hall';
 import { darkness, reflectRoom } from './materials';
@@ -9,24 +10,29 @@ import { Vault } from './Vault';
 
 export const enteringTime = 1_400;
 const beforeLights = -1;
+let lastQuality: Quality = 'full';
 
 type Props = {
   accounts: number;
   balance: number | null;
+  carried: number | null;
   pointed: number | null;
   entering: number | null;
   along: number;
   onPoint: (door: number | null) => void;
   onChoose: (door: number) => void;
+  onGone: () => void;
 };
 
-export function Scene({ accounts, balance, pointed, entering, along, onPoint, onChoose }: Props) {
+export function Scene({ accounts, balance, carried, pointed, entering, along, onPoint, onChoose, onGone }: Props) {
   const inVault = balance !== null;
+  const [quality, setQuality] = useState(lastQuality);
+  const shadows = quality !== 'no-shadows';
   return (
     <Canvas
       aria-hidden="true"
       frameloop="demand"
-      dpr={[1, window.innerWidth < 700 ? 1.5 : 2]}
+      dpr={quality === 'full' ? [1, window.innerWidth < 700 ? 1.5 : 2] : 1}
       shadows={{ type: PCFShadowMap }}
       gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
       onCreated={({ gl }) => reflectRoom(gl)}
@@ -36,12 +42,25 @@ export function Scene({ accounts, balance, pointed, entering, along, onPoint, on
       <fog attach="fog" args={['#1d1436', inVault ? 12 : 17, inVault ? 30 : 36]} />
       <hemisphereLight args={['#93a0ff', '#2a1838', 1.15]} />
       <group dispose={null}>
-        <Hall accounts={accounts} pointed={pointed} entering={entering} active={!inVault} onPoint={onPoint} onChoose={onChoose} />
-        <Vault balance={balance ?? 0} active={inVault} />
+        <Hall accounts={accounts} pointed={pointed} entering={entering} active={!inVault} shadows={shadows} onPoint={onPoint} onChoose={onChoose} />
+        <Vault balance={balance ?? 0} carried={carried} active={inVault} shadows={shadows} onGone={onGone} />
       </group>
+      <FrameTimes onChange={setQuality} />
       {inVault ? <VaultCamera /> : <HallCamera doors={accounts + 1} entering={entering} along={along} />}
     </Canvas>
   );
+}
+
+function FrameTimes({ onChange }: { onChange: (quality: Quality) => void }) {
+  const [judge] = useState(() => createQualityJudge(lastQuality));
+  useFrame((_, elapsed) => {
+    const quality = judge(elapsed);
+    if (quality !== lastQuality) {
+      lastQuality = quality;
+      onChange(quality);
+    }
+  });
+  return null;
 }
 
 function useNarrowness() {
