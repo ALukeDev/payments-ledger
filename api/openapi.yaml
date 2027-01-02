@@ -83,6 +83,65 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /demo-users:
+    post:
+      operationId: startDemo
+      summary: Try the demo
+      description: |
+        Creates a temporary user with sample accounts and logs them in, by setting the `__Host-session` cookie.
+        Only present when `ledger.demo.enabled` is set. Registration is then absent.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "204":
+          description: Logged in as a new demo user
+        "409":
+          description: "`demo_full`: there is no room until the demo is next cleared"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+
+  /site:
+    get:
+      operationId: getSite
+      summary: What this site offers
+      security: []
+      responses:
+        "200":
+          description: What this site offers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demo]
+                properties:
+                  demo:
+                    type:
+                      - object
+                      - "null"
+                    description: Null unless this is the public demo
+                    required: [payee]
+                    properties:
+                      payee:
+                        type: object
+                        description: A made-up person to pay
+                        required: [name, sortCode, accountNumber]
+                        properties:
+                          name:
+                            type: string
+                          sortCode:
+                            $ref: "#/components/schemas/SortCode"
+                          accountNumber:
+                            $ref: "#/components/schemas/AccountNumber"
+
   /sessions:
     post:
       operationId: logIn
@@ -547,6 +606,8 @@ paths:
                 properties:
                   email:
                     type: string
+        "204":
+          description: The owner has no email address, because they are a demo user
         "401":
           description: Missing or wrong service token
         "404":
@@ -637,6 +698,9 @@ components:
         - same_account
         - password_incorrect
         - reauthentication_required
+        - account_busy
+        - service_unavailable
+        - demo_full
 
     User:
       type: object
