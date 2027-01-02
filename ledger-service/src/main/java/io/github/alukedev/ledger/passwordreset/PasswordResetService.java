@@ -77,7 +77,7 @@ class PasswordResetService {
         SecretToken token = SecretToken.generate();
         boolean saved = links.saveUnlessRecentlySent(
                 email, token, Instant.now(), properties.linkLifetime(), properties.resendCooldown());
-        if (saved && users.existsByEmail(email)) {
+        if (saved && users.findPassword(email).isPresent()) {
             mailer.send(new Email.PasswordResetLink(email, properties.page(), token, properties.linkLifetime()));
         }
     }

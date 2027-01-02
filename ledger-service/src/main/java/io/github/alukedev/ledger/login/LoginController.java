@@ -15,7 +15,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,12 +26,12 @@ class LoginController {
 
     private final LoginService logins;
     private final LoginProperties properties;
-    private final CsrfTokenRepository csrfTokens;
+    private final SignIn signIn;
 
-    LoginController(LoginService logins, LoginProperties properties, CsrfTokenRepository csrfTokens) {
+    LoginController(LoginService logins, LoginProperties properties, SignIn signIn) {
         this.logins = logins;
         this.properties = properties;
-        this.csrfTokens = csrfTokens;
+        this.signIn = signIn;
     }
 
     @PostMapping("/sessions")
@@ -40,11 +39,9 @@ class LoginController {
     void logIn(@Valid @RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
         LoginResult result = logins.logIn(
                 body.email(), body.password(), LoginCookie.DEVICE.read(request), ClientDetails.of(request));
-        response.addHeader(
-                HttpHeaders.SET_COOKIE, LoginCookie.SESSION.create(result.session(), properties.sessionLifetime()));
+        signIn.addCookies(result.session(), request, response);
         result.newDevice().ifPresent(device -> response.addHeader(
                 HttpHeaders.SET_COOKIE, LoginCookie.DEVICE.create(device, properties.deviceLifetime())));
-        csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
     }
 
     @PostMapping("/sessions/current/reauthentication")
