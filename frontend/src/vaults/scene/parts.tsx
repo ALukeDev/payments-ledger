@@ -109,7 +109,7 @@ export function Crystals({ position, lean, size }: { position: Triple; lean: num
   );
 }
 
-export function KeyLight({ from, to, intensity, angle }: { from: Triple; to: Triple; intensity: number; angle: number }) {
+export function KeyLight({ from, to, intensity, angle, shadows }: { from: Triple; to: Triple; intensity: number; angle: number; shadows: boolean }) {
   const light = useRef<SpotLight>(null);
   const [x, y, z] = to;
   useLayoutEffect(() => {
@@ -126,7 +126,7 @@ export function KeyLight({ from, to, intensity, angle }: { from: Triple; to: Tri
       penumbra={0.8}
       distance={30}
       decay={1.6}
-      castShadow
+      castShadow={shadows}
       shadow-mapSize={[2048, 2048]}
       shadow-bias={-0.0004}
       shadow-normalBias={0.012}

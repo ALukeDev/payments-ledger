@@ -5,7 +5,7 @@ import { materials } from './materials';
 import { Block, Instances, Solid } from './parts';
 import { createRandom, lathe, place } from './shapes';
 
-const coin = lathe([[0, 0.022], [0.105, 0.022], [0.118, 0.034], [0.155, 0.034], [0.165, 0.014], [0.165, -0.034], [0, -0.034]], 8);
+export const coin = lathe([[0, 0.022], [0.105, 0.022], [0.118, 0.034], [0.155, 0.034], [0.165, 0.014], [0.165, -0.034], [0, -0.034]], 8);
 const gem = lathe([[0, -0.2], [0.2, 0], [0.13, 0.1], [0, 0.1]], 6);
 
 const heaps = [
@@ -97,7 +97,7 @@ const chestSpots = Array.from({ length: chestCoins }, () => ({
 }));
 const chestColours = chestSpots.map(() => new Color().setHSL(0.1, 0.5, random(0.68, 0.98)));
 
-function Chest({ position, turn, fill }: { position: [number, number, number]; turn: number; fill: number }) {
+export function Chest({ position, turn, fill }: { position: [number, number, number]; turn: number; fill: number }) {
   const matrices = useMemo(
     () =>
       chestSpots.map(({ x, z, depth, turn: tip }) =>

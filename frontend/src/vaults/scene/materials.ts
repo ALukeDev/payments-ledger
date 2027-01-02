@@ -19,6 +19,14 @@ const lit = {
   ruby: cut('#ff2f60', { roughness: 0.25, envMapIntensity: 0.9, emissive: '#5a0018' }),
   crystal: cut('#18b9bd', { roughness: 0.3, envMapIntensity: 0.45, emissive: '#067a86', emissiveIntensity: 0.7 }),
   door: cut('#2c8f9c'),
+  skin: cut('#f2a47c'),
+  nose: cut('#ec8468'),
+  eye: cut('#1d1420'),
+  beard: cut('#fff3e0'),
+  tunic: cut('#1f8fae'),
+  hat: cut('#ef4a3c'),
+  leather: cut('#4c2c46'),
+  sack: cut('#d9a066'),
 };
 
 export const materials = {

@@ -117,6 +117,8 @@
     "backToHall": "Back to the hall",
     "backToBook": "Back to the book",
     "openInBook": "Open in the book",
+    "pay": "Send money from this vault",
+    "skip": "Skip the walk",
     "cannotShow": "This browser can't show the vaults in 3D. Everything in them is also in the book."
   },
   "account": {
@@ -171,6 +173,7 @@
     "cannotTell": "Check the history of {{from}} for a payment of {{amount}} before you send it again.",
     "checkHistory": "Check the history of {{from}}",
     "backToAccounts": "Back to your accounts",
+    "backToVault": "Back to the vault",
     "passwordNeeded": "You haven't paid {{to}} before. Nothing has been sent yet. Enter your password to send {{amount}} from {{from}}.",
     "doNotSend": "Don't send",
     "from": "From",

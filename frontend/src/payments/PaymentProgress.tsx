@@ -6,8 +6,10 @@ import { formatMoney } from '../money';
 import { EnterPasswordAgain } from '../pages/EnterPasswordAgain';
 import { Outcome } from '../pages/Outcome';
 import { accountsKey } from '../queries';
+import { BackLink } from './BackLink';
 import { forgetPayment, storePayment, type PendingPayment } from './pendingPayment';
 import { sendPayment, type Answer } from './sendPayment';
+import { rememberSent } from './sentPayment';
 
 const retryDelays = [1_000, 2_000, 4_000, 8_000, 15_000];
 
@@ -49,8 +51,13 @@ export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
         if (answer !== 'cannot-tell') {
           forgetPayment();
         }
-        setProgress(answer);
         void queryClient.resetQueries({ queryKey: accountsKey });
+        if (answer === 'sent' && payment.fromVault) {
+          rememberSent(payment);
+          await navigate(`/vaults/${payment.body.fromAccountId}`, { replace: true });
+          return;
+        }
+        setProgress(answer);
       }
     }
 
@@ -104,7 +111,7 @@ export function PaymentProgress({ payment, resumed, onStartAgain }: Props) {
           <button type="button" onClick={onStartAgain}>
             {t('payment.startAgain')}
           </button>
-          <Link to="/">{t('payment.backToAccounts')}</Link>
+          <BackLink vault={payment.fromVault ? payment.body.fromAccountId : null} />
         </p>
       </Outcome>
     );

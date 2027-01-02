@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useAccounts, type Account } from '../queries';
+import { BackLink, useVaultParam } from './BackLink';
 
 type Props = {
   title: string;
@@ -12,6 +13,7 @@ type Props = {
 
 export function AccountsNeeded({ title, atLeast, tooFew, children }: Props) {
   const { t } = useTranslation();
+  const vault = useVaultParam();
   const { data: accounts, isError, isFetching, refetch } = useAccounts();
 
   if (accounts && accounts.length >= atLeast) {
@@ -55,7 +57,7 @@ export function AccountsNeeded({ title, atLeast, tooFew, children }: Props) {
         </>
       )}
       <p>
-        <Link to="/">{t('payment.backToAccounts')}</Link>
+        <BackLink vault={vault} />
       </p>
     </>
   );

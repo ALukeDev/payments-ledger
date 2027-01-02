@@ -111,6 +111,19 @@ What a dwarf carries suggests the size of the payment. It is never an exact coun
 
 ### Sending from the vault
 
+#### The first version (built)
+
+Each vault has "Pay someone" and "Move money". They open the same forms as the book, with this account already chosen, so the checks and the handling of lost replies exist once.
+
+When the bank confirms, the user returns to the vault. The new balance shows at once, with a message saying what was sent. The dwarf fills his load, the pile shrinks as he lifts it, and he leaves through the tunnel. The walk takes about seven seconds and can be skipped.
+
+- A refused or unknown payment shows the same message as in the book, and no dwarf. He only ever shows money that has moved.
+- The confirmed payment is kept in memory and used once. Refreshing, going back or visiting the vault again never shows it a second time.
+- With reduced motion, there is no dwarf. The pile, the balance and the message are already up to date.
+- Loads appear in the barrow or chest at once. There is no shovel yet.
+
+#### The full version
+
 A dwarf waits by the pile while the send form is open.
 
 | Moment | Scene | Balance | Message |
@@ -358,7 +371,7 @@ Only British English ships at first. The structure supports more.
 - Nothing is drawn while the scene is still or the tab is hidden.
 - However many accounts there are, the hall uses at most five torch lights and one door light. Each light makes every pixel more expensive to draw.
 - The 3D code is a separate download of about 250 kB compressed. Pages of the book do not wait for it.
-- When dwarfs are added, frame times are measured. If they stay slow, quality drops in steps: resolution, then shadows, then the number of objects.
+- Frame times are measured while something moves. If 30 frames in a row average under 25 a second, quality drops a step: first resolution, then shadows. It stays there until the page is reloaded.
 - If the lowest quality is still slow, the user is offered the book.
 
 ### Live updates
@@ -436,7 +449,7 @@ TanStack Query's automatic retries are turned off. Payments follow section 4.
 | 1. Sign-up | Request a link, then choose a name and password | Already built |
 | 2. Login | Log in, log out, log out everywhere and reset a forgotten password | Already built |
 | 3. The book | Accounts, history, safe payments and step-up prompt | Built |
-| 4. The vaults | Hall and pile (built), then dwarfs | Nothing further |
+| 4. The vaults | Hall, pile and a dwarf carrying payments out (built), then loads gathered while the form is filled in | Nothing further |
 | 5. Live updates | Server-sent events | Milestone 4 |
 | 6. Demo | Demo users (built), then hosted and monitored | Built |
 

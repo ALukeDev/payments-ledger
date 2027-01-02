@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { formatMoney } from '../money';
 import { Outcome } from '../pages/Outcome';
+import { forgetSent, sentFrom } from '../payments/sentPayment';
 import { useAccounts } from '../queries';
 import { enteringTime, Scene } from './scene/Scene';
 import { canShow3d, prefersReducedMotion } from './support';
@@ -20,15 +21,25 @@ export function VaultsPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const doorList = useRef<HTMLUListElement>(null);
   const shownId = useRef(accountId);
+  const [sent, setSent] = useState(() => sentFrom(accountId));
+  const [walking, setWalking] = useState(() => sent !== null && canShow3d() && !prefersReducedMotion());
+  const sentMessage = useRef<HTMLParagraphElement>(null);
   const account = accounts?.find(({ id }) => id === accountId);
 
   useLayoutEffect(() => {
     if (shownId.current !== accountId) {
       shownId.current = accountId;
       heading.current?.focus();
+      setSent(null);
+      setWalking(false);
     }
     return () => clearTimeout(arrival.current);
   }, [accountId]);
+
+  useLayoutEffect(() => {
+    sentMessage.current?.focus();
+    forgetSent();
+  }, []);
 
   const doors = accounts?.length;
   useEffect(() => setAlong(scrolledAlong(doorList.current)), [doors, accountId]);
@@ -91,20 +102,45 @@ export function VaultsPage() {
           <Scene
             accounts={accounts.length}
             balance={account?.balance ?? null}
+            carried={walking && sent ? sent.body.amount : null}
             pointed={pointed}
             entering={entering}
             along={along}
             onPoint={setPointed}
             onChoose={choose}
+            onGone={() => setWalking(false)}
           />
         )}
         <div className="vault-words">
           <h1 ref={heading} tabIndex={-1}>
-            {account?.name ?? t('vaults.title')}
+            {account?.name ?? sent?.fromName ?? t('vaults.title')}
           </h1>
           {account && (
             <p className="vault-balance">
               <span className="amount">{formatMoney(account.balance, account.currency, i18n.language)}</span>
+            </p>
+          )}
+          {sent && (
+            <p className="message" data-tone="success" ref={sentMessage} tabIndex={-1}>
+              {t('payment.sent', {
+                amount: formatMoney(sent.body.amount, sent.body.currency, i18n.language),
+                from: sent.fromName,
+                to: sent.toName,
+              })}
+            </p>
+          )}
+          {walking && account && (
+            <p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setWalking(false);
+                  heading.current?.focus();
+                }}
+              >
+                {t('vaults.skip')}
+              </button>
             </p>
           )}
           <div role="status">
@@ -125,15 +161,25 @@ export function VaultsPage() {
           )}
         </div>
       </div>
-      {account ? (
-        <nav className="vault-panel actions" aria-label={t('vaults.places')}>
-          <Link className="button" to="/vaults">
-            {t('vaults.backToHall')}
-          </Link>
-          <Link className="button secondary" to={`/accounts/${account.id}`}>
-            {t('vaults.openInBook')}
-          </Link>
-        </nav>
+      {accountId ? (
+        <div className="vault-panel">
+          {account && (
+            <nav className="actions" aria-label={t('vaults.pay')}>
+              <Link className="button" to={`/pay-someone?vault=${account.id}`}>
+                {t('accounts.paySomeone')}
+              </Link>
+              {accounts && accounts.length >= 2 && (
+                <Link className="button secondary" to={`/move-money?vault=${account.id}`}>
+                  {t('accounts.moveMoney')}
+                </Link>
+              )}
+            </nav>
+          )}
+          <nav className="actions" aria-label={t('vaults.places')}>
+            <Link to="/vaults">{t('vaults.backToHall')}</Link>
+            <Link to={`/accounts/${accountId}`}>{t('vaults.openInBook')}</Link>
+          </nav>
+        </div>
       ) : (
         <nav className="vault-panel" aria-label={t('vaults.doors')}>
           {accounts && (
